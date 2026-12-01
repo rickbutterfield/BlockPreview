@@ -1,4 +1,5 @@
-﻿using Umbraco.Cms.Core.Models.PublishedContent;
+﻿using System.Globalization;
+using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace Umbraco.Community.BlockPreview.Services
 {
@@ -19,11 +20,18 @@ namespace Umbraco.Community.BlockPreview.Services
         }
 
         /// <summary>
-        /// Sets the current culture via the Umbraco variation context.
+        /// Sets the current formatting culture, UI culture, and Umbraco variation context.
         /// </summary>
         /// <param name="culture">The culture to set.</param>
         public void SetCulture(string culture)
         {
+            if (!string.IsNullOrEmpty(culture))
+            {
+                var cultureInfo = CultureInfo.GetCultureInfo(culture);
+                CultureInfo.CurrentCulture = cultureInfo;
+                CultureInfo.CurrentUICulture = cultureInfo;
+            }
+
             _variationContextAccessor.VariationContext = new VariationContext(culture);
         }
     }
