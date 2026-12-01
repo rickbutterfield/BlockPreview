@@ -141,6 +141,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+                    _contextCultureService.SetCulture(currentCulture ?? string.Empty);
 
                     (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
@@ -232,6 +233,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+                    _contextCultureService.SetCulture(currentCulture ?? string.Empty);
 
                     (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
@@ -317,6 +319,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+                    _contextCultureService.SetCulture(currentCulture ?? string.Empty);
 
                     (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
@@ -405,6 +408,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+                    _contextCultureService.SetCulture(currentCulture ?? string.Empty);
 
                     (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
@@ -674,8 +678,6 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     ? languages[0].IsoCode
                     : await _languageService.GetDefaultIsoCodeAsync();
             }
-
-            _contextCultureService.SetCulture(currentCulture);
 
             return currentCulture;
         }
