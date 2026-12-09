@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Moq;
 using NUnit.Framework;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache.PropertyEditors;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Blocks;
@@ -57,7 +58,7 @@ public class BlockPreviewServiceRenderTests
 
         _resolver = new Mock<IExternalElementResolver>();
         _resolver.Setup(r => r.ResolveAsync(It.IsAny<Guid>()))
-            .ReturnsAsync(new ExternalElementResult(ExternalElementStatus.Success, _externalElement));
+            .ReturnsAsync(Attempt.SucceedWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.Success, _externalElement));
 
         var typeCache = new Mock<IPublishedContentTypeCache>();
         typeCache.Setup(c => c.Get(PublishedItemType.Content, TypeKey))
@@ -167,7 +168,7 @@ public class BlockPreviewServiceRenderTests
     public async Task RenderListBlock_DeniedLibraryElement_ShowsANotPermittedAlertAndRendersNothing()
     {
         _resolver.Setup(r => r.ResolveAsync(ElementKey))
-            .ReturnsAsync(new ExternalElementResult(ExternalElementStatus.NotPermitted, null));
+            .ReturnsAsync(Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotPermitted, null));
         _converter.Setup(c => c.DeserializeBlockList(It.IsAny<string?>())).Returns(
             new BlockEditorData<BlockListValue, BlockListLayoutItem>([],
                 new BlockListValue([new BlockListLayoutItem(ElementKey) { Key = LayoutKeyA, IsExternalContent = true }])));

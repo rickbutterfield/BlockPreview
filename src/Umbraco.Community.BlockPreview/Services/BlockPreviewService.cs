@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Cache.PropertyEditors;
 using Umbraco.Cms.Core.Composing;
@@ -649,10 +650,11 @@ namespace Umbraco.Community.BlockPreview.Services
         {
             if (layoutItem?.IsExternalContent == true)
             {
-                ExternalElementResult external = await _externalElementResolver.ResolveAsync(layoutItem.ContentKey);
+                Attempt<IPublishedElement?, ExternalElementStatus> external = await _externalElementResolver.ResolveAsync(layoutItem.ContentKey);
                 return external.Status switch
                 {
-                    ExternalElementStatus.Success when external.Element != null => new ResolvedContent(null, external.Element, null),
+                    // Render only a successful attempt, so a contradictory custom resolver result fails closed.
+                    ExternalElementStatus.Success when external.Success && external.Result != null => new ResolvedContent(null, external.Result, null),
                     ExternalElementStatus.NotPermitted => new ResolvedContent(null, null, Constants.ErrorMessages.ExternalElementNotPermitted),
                     _ => new ResolvedContent(null, null, Constants.ErrorMessages.ExternalElementNotFound)
                 };

@@ -48,8 +48,9 @@ public class ExternalElementResolverTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(result.Success, Is.True);
             Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.Success));
-            Assert.That(result.Element, Is.SameAs(_element));
+            Assert.That(result.Result, Is.SameAs(_element));
         });
         _cache.Verify(c => c.GetByKeyAsync(ElementKey, true), Times.Once);
         _cache.Verify(c => c.GetByKeyAsync(It.IsAny<Guid>(), It.Is<bool?>(p => p != true)), Times.Never);
@@ -67,8 +68,9 @@ public class ExternalElementResolverTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(result.Success, Is.False);
             Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotPermitted));
-            Assert.That(result.Element, Is.Null);
+            Assert.That(result.Result, Is.Null);
         });
         _cache.Verify(c => c.GetByKeyAsync(It.IsAny<Guid>(), It.IsAny<bool?>()), Times.Never);
     }
@@ -80,7 +82,11 @@ public class ExternalElementResolverTests
 
         var result = await CreateResolver().ResolveAsync(ElementKey);
 
-        Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotPermitted));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotPermitted));
+        });
         _cache.Verify(c => c.GetByKeyAsync(It.IsAny<Guid>(), It.IsAny<bool?>()), Times.Never);
     }
 
@@ -91,7 +97,11 @@ public class ExternalElementResolverTests
 
         var result = await CreateResolver().ResolveAsync(ElementKey);
 
-        Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotFound));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotFound));
+        });
         _cache.Verify(c => c.GetByKeyAsync(It.IsAny<Guid>(), It.IsAny<bool?>()), Times.Never);
     }
 
@@ -101,7 +111,13 @@ public class ExternalElementResolverTests
         AllowBrowse(ElementAuthorizationStatus.Success);
         _cache.Setup(c => c.GetByKeyAsync(ElementKey, true)).ReturnsAsync((IPublishedElement?)null);
 
-        Assert.That((await CreateResolver().ResolveAsync(ElementKey)).Status, Is.EqualTo(ExternalElementStatus.NotFound));
+        var result = await CreateResolver().ResolveAsync(ElementKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Status, Is.EqualTo(ExternalElementStatus.NotFound));
+        });
     }
 
     private void AllowBrowse(ElementAuthorizationStatus status) =>
