@@ -255,6 +255,50 @@ public class BlockPreviewServiceRenderTests
 
     #endregion
 
+    #region Single Block
+
+    [Test]
+    public async Task RenderSingleBlock_LibraryElement_RendersTheResolvedElementWithoutContentData()
+    {
+        _converter.Setup(c => c.DeserializeSingleBlock(It.IsAny<string?>())).Returns(
+            new BlockEditorData<SingleBlockValue, SingleBlockLayoutItem>([],
+                new SingleBlockValue(new SingleBlockLayoutItem { ContentKey = OtherElementKey, Key = LayoutKeyA, IsExternalContent = true })));
+        // The fallback deserialization of a value without content data reads this JSON.
+        var json = $$"""{"layout":{"Umbraco.SingleBlock":[{"key":"{{LayoutKeyA}}","contentKey":"{{OtherElementKey}}","isExternalContent":true}]},"contentData":[],"settingsData":[],"expose":[]}""";
+
+        var markup = await _service.RenderSingleBlock(json, _page, new ControllerContext(),
+            new BlockRenderOptions { LayoutKey = LayoutKeyA }, contentKey: OtherElementKey.ToString());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(markup, Is.EqualTo("<p>rendered</p>"));
+            Assert.That(((BlockListItem)_renderedModel!).Content, Is.SameAs(_externalElement));
+            _resolver.Verify(r => r.ResolveAsync(OtherElementKey), Times.Once);
+        });
+    }
+
+    [Test]
+    public async Task RenderSingleBlock_DeniedLibraryElement_ShowsANotPermittedAlertAndRendersNothing()
+    {
+        _resolver.Setup(r => r.ResolveAsync(OtherElementKey))
+            .ReturnsAsync(Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotPermitted, null));
+        _converter.Setup(c => c.DeserializeSingleBlock(It.IsAny<string?>())).Returns(
+            new BlockEditorData<SingleBlockValue, SingleBlockLayoutItem>([],
+                new SingleBlockValue(new SingleBlockLayoutItem { ContentKey = OtherElementKey, Key = LayoutKeyA, IsExternalContent = true })));
+        var json = $$"""{"layout":{"Umbraco.SingleBlock":[{"key":"{{LayoutKeyA}}","contentKey":"{{OtherElementKey}}","isExternalContent":true}]},"contentData":[],"settingsData":[],"expose":[]}""";
+
+        var markup = await _service.RenderSingleBlock(json, _page, new ControllerContext(),
+            new BlockRenderOptions { LayoutKey = LayoutKeyA }, contentKey: OtherElementKey.ToString());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(markup, Does.Contain(Constants.ErrorMessages.ExternalElementNotPermitted));
+            Assert.That(_renderedModel, Is.Null, "nothing is rendered for an element the user may not browse");
+        });
+    }
+
+    #endregion
+
     #region Rich text
 
     // The value holds one block. With only Library blocks there is no content data, so the layout key (or else the
