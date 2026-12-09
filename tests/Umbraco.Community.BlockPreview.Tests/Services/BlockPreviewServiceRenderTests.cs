@@ -281,6 +281,67 @@ public class BlockPreviewServiceRenderTests
         Assert.That(((RichTextBlockItem)_renderedModel!).Content, Is.SameAs(_externalElement));
     }
 
+    // As the CMS sets it: the layout item's key, so a block partial reads the same LayoutKey in the preview as on the front end.
+    [Test]
+    public async Task RenderRichTextBlock_LocalBlock_SetsTheLayoutKeyOfItsLayoutItem()
+    {
+        var data = new BlockItemData { Key = ElementKey, ContentTypeKey = TypeKey };
+        _converter.Setup(c => c.DeserializeRichText(It.IsAny<string?>()))
+            .Returns(new BlockEditorData<RichTextBlockValue, RichTextBlockLayoutItem>([],
+                new RichTextBlockValue([new RichTextBlockLayoutItem(ElementKey) { Key = LayoutKeyA }]) { ContentData = [data] }));
+
+        await _service.RenderRichTextBlock("{}", _page, new ControllerContext(), new BlockRenderOptions { LayoutKey = LayoutKeyA });
+
+        Assert.That(((RichTextBlockItem)_renderedModel!).LayoutKey, Is.EqualTo(LayoutKeyA));
+    }
+
+    // The key comes from the layout item, not the request: with no layout key in the request it is still the item's.
+    [Test]
+    public async Task RenderRichTextBlock_NoLayoutKeyRequested_SetsTheLayoutKeyOfTheMatchedItem()
+    {
+        var data = new BlockItemData { Key = ElementKey, ContentTypeKey = TypeKey };
+        _converter.Setup(c => c.DeserializeRichText(It.IsAny<string?>()))
+            .Returns(new BlockEditorData<RichTextBlockValue, RichTextBlockLayoutItem>([],
+                new RichTextBlockValue([new RichTextBlockLayoutItem(ElementKey) { Key = LayoutKeyA }]) { ContentData = [data] }));
+
+        await _service.RenderRichTextBlock("{}", _page, new ControllerContext(), new BlockRenderOptions());
+
+        Assert.That(((RichTextBlockItem)_renderedModel!).LayoutKey, Is.EqualTo(LayoutKeyA));
+    }
+
+    [Test]
+    public async Task RenderRichTextBlock_LocalBlockWithoutLayoutKey_LeavesTheLayoutKeyEmpty()
+    {
+        var data = new BlockItemData { Key = ElementKey, ContentTypeKey = TypeKey };
+        _converter.Setup(c => c.DeserializeRichText(It.IsAny<string?>()))
+            .Returns(new BlockEditorData<RichTextBlockValue, RichTextBlockLayoutItem>([],
+                new RichTextBlockValue([new RichTextBlockLayoutItem(ElementKey)]) { ContentData = [data] }));
+
+        await _service.RenderRichTextBlock("{}", _page, new ControllerContext(), new BlockRenderOptions());
+
+        Assert.That(((RichTextBlockItem)_renderedModel!).LayoutKey, Is.EqualTo(Guid.Empty));
+    }
+
+    // The same Library element placed twice: each placement carries its own layout key.
+    [TestCase("a")]
+    [TestCase("b")]
+    public async Task RenderRichTextBlock_LibraryElementPlacedTwice_SetsTheLayoutKeyOfTheChosenPlacement(string layoutKey)
+    {
+        var layouts = new[]
+        {
+            new RichTextBlockLayoutItem(OtherElementKey) { Key = LayoutKeyA, IsExternalContent = true },
+            new RichTextBlockLayoutItem(OtherElementKey) { Key = LayoutKeyB, IsExternalContent = true }
+        };
+        _converter.Setup(c => c.DeserializeRichText(It.IsAny<string?>()))
+            .Returns(new BlockEditorData<RichTextBlockValue, RichTextBlockLayoutItem>([], new RichTextBlockValue(layouts)));
+
+        var expected = layoutKey == "a" ? LayoutKeyA : LayoutKeyB;
+        var json = $$"""{"layout":{"Umbraco.RichText":[{"key":"{{LayoutKeyA}}","contentKey":"{{OtherElementKey}}","isExternalContent":true},{"key":"{{LayoutKeyB}}","contentKey":"{{OtherElementKey}}","isExternalContent":true}]},"contentData":[],"settingsData":[],"expose":[]}""";
+        await _service.RenderRichTextBlock(json, _page, new ControllerContext(), new BlockRenderOptions { LayoutKey = expected });
+
+        Assert.That(((RichTextBlockItem)_renderedModel!).LayoutKey, Is.EqualTo(expected));
+    }
+
     #endregion
 
     private static IPublishedElement CreateElement(Guid key) =>

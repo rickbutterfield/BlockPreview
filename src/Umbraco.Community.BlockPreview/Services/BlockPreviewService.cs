@@ -536,6 +536,9 @@ namespace Umbraco.Community.BlockPreview.Services
             if (blockInstance == null)
                 return string.Format(Constants.ErrorMessages.ErrorTemplate, Constants.ErrorMessages.InvalidBlockInstance);
 
+            // As the CMS's RichTextBlockPropertyValueCreator does: the layout item's own key, empty when it has none.
+            blockInstance.LayoutKey = layoutItem?.Key ?? Guid.Empty;
+
             BlockPreviewContext previewContext = new BlockPreviewContext(
                 controllerContext,
                 content,
