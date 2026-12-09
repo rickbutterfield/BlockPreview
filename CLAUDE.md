@@ -178,7 +178,7 @@ Add `// TODO (v{X+1}): Remove the default implementation.` above it. Examples: `
 - `global.json` pins the stable .NET SDK `11.0.100` with `rollForward: latestFeature` (mirrors the CMS pin). CI reads it through `actions/setup-dotnet`.
 - Version, pre-release: Nerdbank.GitVersioning reads the committed `version.json`. A non-release branch packs as `7.0.0--rc1.preview.N.g<sha>`, only a build on a `release/*` branch or a `release-*` tag packs as `7.0.0-rc1` (`publicReleaseRefSpec` matches `refs/heads/main` exactly, so `v7/main` does not). The `UpdatePackageManifestVersion` target restamps the tracked `wwwroot/.../umbraco-package.json` on every `dotnet build`, so after building run `npm run build` in the UI project (it writes the clean `version.json` value) before committing that file.
 - SDK 11 generates `buildTransitive/<PackageId>.targets` for static web assets, so the package's own build file is `buildTransitive/Umbraco.Community.BlockPreview.props`. Never name a hand-written file `<PackageId>.targets` (NU5118 is an error here).
-- TestSite: the `.csproj` turns off `StaticWebAssetBuildCompressAllAssets`/`StaticWebAssetPublishCompressAllAssets` because compressing the CMS 19.0.0-rc1 static assets still fails on the stable .NET SDK 11.0.100 (`TODO (v7)` there). Remove it once a later CMS/SDK release fixes this.
+- TestSite: the `.csproj` turns off `StaticWebAssetBuildCompressAllAssets`/`StaticWebAssetPublishCompressAllAssets` because compressing the CMS 19.0.0 static assets still fails on the stable .NET SDK 11.0.100 (`TODO (v7)` there). Remove it once a later CMS/SDK release fixes this.
 
 ---
 
