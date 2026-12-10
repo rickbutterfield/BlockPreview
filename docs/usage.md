@@ -3,7 +3,7 @@
 This package installs a custom Web Component preview for the Block Grid, Block List, Single Block and Rich Text editors in the backoffice.
 
 > [!NOTE]
-> BlockPreview 7.x requires Umbraco 19 and .NET 11. The 7.0.0 releases are pre-releases (`7.0.0-rc1`) while Umbraco 19 is a release candidate.
+> BlockPreview 7.x requires Umbraco 19 and .NET 11.
 
 How components look within the Block Grid before and after enabling BlockPreview:
 

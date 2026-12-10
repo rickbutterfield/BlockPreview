@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Cache.PropertyEditors;
 using Umbraco.Cms.Core.Models.Blocks;
@@ -142,6 +143,24 @@ public class BlockPreviewServiceLibraryElementTests
         });
     }
 
+    // A custom resolver that reports Success on a failed attempt must not render the element: the attempt decides.
+    [Test]
+    public async Task ResolveContent_FailedAttemptWithSuccessStatus_RendersNothing()
+    {
+        var resolver = new Mock<IExternalElementResolver>();
+        resolver.Setup(r => r.ResolveAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.Success, Mock.Of<IPublishedElement>()));
+        var layout = new BlockListLayoutItem(ElementKey) { IsExternalContent = true };
+
+        var resolved = await InvokeResolveContent(CreateService(Mock.Of<IBlockDataConverter>(), resolver.Object), layout, [], ElementKey, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolved.Element, Is.Null);
+            Assert.That(resolved.Error, Is.EqualTo(Constants.ErrorMessages.ExternalElementNotFound));
+        });
+    }
+
     [Test]
     public async Task ResolveContent_ExternalElementNotPermitted_ReportsItAsNotPermittedAndRendersNothing()
     {
@@ -188,9 +207,9 @@ public class BlockPreviewServiceLibraryElementTests
         var deniedKey = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         var elementA = Mock.Of<IPublishedElement>(e => e.Key == ElementKey && e.ContentType == Mock.Of<IPublishedContentType>(t => t.Key == TypeKey));
         var resolver = new Mock<IExternalElementResolver>();
-        resolver.Setup(r => r.ResolveAsync(ElementKey)).ReturnsAsync(new ExternalElementResult(ExternalElementStatus.Success, elementA));
-        resolver.Setup(r => r.ResolveAsync(missingKey)).ReturnsAsync(new ExternalElementResult(ExternalElementStatus.NotFound, null));
-        resolver.Setup(r => r.ResolveAsync(deniedKey)).ReturnsAsync(new ExternalElementResult(ExternalElementStatus.NotPermitted, null));
+        resolver.Setup(r => r.ResolveAsync(ElementKey)).ReturnsAsync(Attempt.SucceedWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.Success, elementA));
+        resolver.Setup(r => r.ResolveAsync(missingKey)).ReturnsAsync(Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotFound, null));
+        resolver.Setup(r => r.ResolveAsync(deniedKey)).ReturnsAsync(Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotPermitted, null));
 
         var layout = new BlockGridLayoutItem(Guid.NewGuid())
         {
@@ -272,7 +291,9 @@ public class BlockPreviewServiceLibraryElementTests
     private static Mock<IExternalElementResolver> ResolverReturning(ExternalElementStatus status, IPublishedElement? element)
     {
         var resolver = new Mock<IExternalElementResolver>();
-        resolver.Setup(r => r.ResolveAsync(It.IsAny<Guid>())).ReturnsAsync(new ExternalElementResult(status, element));
+        resolver.Setup(r => r.ResolveAsync(It.IsAny<Guid>())).ReturnsAsync(status == ExternalElementStatus.Success
+            ? Attempt.SucceedWithStatus(status, element)
+            : Attempt.FailWithStatus(status, element));
         return resolver;
     }
 

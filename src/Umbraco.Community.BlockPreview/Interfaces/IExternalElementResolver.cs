@@ -1,4 +1,6 @@
-using Umbraco.Community.BlockPreview.Services;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Community.BlockPreview.Enums;
 
 namespace Umbraco.Community.BlockPreview.Interfaces
 {
@@ -16,7 +18,10 @@ namespace Umbraco.Community.BlockPreview.Interfaces
         /// Resolves a Library element in its draft (preview) state for the current backoffice user.
         /// </summary>
         /// <param name="elementKey">The key of the Library element.</param>
-        /// <returns>The element, or why it could not be returned.</returns>
-        Task<ExternalElementResult> ResolveAsync(Guid elementKey);
+        /// <returns>
+        /// A successful attempt with <see cref="ExternalElementStatus.Success"/> and the element, or a failed attempt with
+        /// <see cref="ExternalElementStatus.NotFound"/> or <see cref="ExternalElementStatus.NotPermitted"/> and no result.
+        /// </returns>
+        Task<Attempt<IPublishedElement?, ExternalElementStatus>> ResolveAsync(Guid elementKey);
     }
 }
