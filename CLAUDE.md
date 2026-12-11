@@ -136,7 +136,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 
 No binary breaking changes within a major version: anything public in a released `X.y.z` must still compile and bind in every later `X.*` release. These patterns are adapted from [Umbraco CMS's CLAUDE.md](https://github.com/umbraco/Umbraco-CMS/blob/main/CLAUDE.md#6-avoiding-breaking-changes).
 
-**Package validation** (`EnablePackageValidation` in `Directory.Build.props`) checks the package against the `X.0.0` release on every pack. It only protects APIs that existed in `X.0.0`. `PackageValidationBaselineVersion` is `7.0.0` and `EnablePackageValidation` is off until 7.0.0 ships, so a pre-release is not validated (turn it on in `Directory.Build.props` then). Types and members added in later minors aren't covered, so apply these rules by hand to anything public that has shipped.
+**Package validation** (`EnablePackageValidation` in `Directory.Build.props`) checks the package against the `X.0.0` release on every pack. It only protects APIs that existed in `X.0.0`. `PackageValidationBaselineVersion` is `7.0.0`, the first 7.x release. Types and members added in later minors aren't covered, so apply these rules by hand to anything public that has shipped.
 
 ### Obsolete constructor + new constructor
 When a public class needs different dependencies, keep the old constructor, mark it `[Obsolete]`, and make it call the new one. Resolve any new dependencies with `StaticServiceProvider`. Dependencies the class no longer needs are simply ignored.
