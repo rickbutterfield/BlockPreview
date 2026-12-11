@@ -481,7 +481,30 @@ public class CustomBlockDataConverter : IBlockDataConverter
 
 Resolves the Library element behind a block whose layout item is external content (`IsExternalContent`), in its draft state. The element key comes from the backoffice client, so an implementation must check that the current user may browse the element before returning anything. The default uses `IElementCacheService` (draft) after an `IElementPermissionService` browse check for the current backoffice user.
 
-`ResolveAsync(Guid elementKey)` returns an `ExternalElementResult` with an `ExternalElementStatus` of `Success` (with the element), `NotFound` or `NotPermitted`. `NotFound` and `NotPermitted` show the corresponding alert in the preview (for a Block Grid area child, its own preview shows the alert, and only the parent block's `Model.Areas` leaves it out).
+`ResolveAsync(Guid elementKey)` returns an `Attempt<IPublishedElement?, ExternalElementStatus>`, like Umbraco's own services. A successful attempt has the status `Success` and the element as its `Result`. A failed attempt has the status `NotFound` or `NotPermitted` and no result. `NotFound` and `NotPermitted` show the corresponding alert in the preview (for a Block Grid area child, its own preview shows the alert, and only the parent block's `Model.Areas` leaves it out).
+
+A minimal implementation:
+
+```cs
+public class CustomExternalElementResolver : IExternalElementResolver
+{
+    public async Task<Attempt<IPublishedElement?, ExternalElementStatus>> ResolveAsync(Guid elementKey)
+    {
+        // Check that the current backoffice user may browse the element first, and never read it if they may not.
+        if (!await CurrentUserMayBrowseAsync(elementKey))
+        {
+            return Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotPermitted, null);
+        }
+
+        IPublishedElement? element = await GetDraftElementAsync(elementKey);
+        return element == null
+            ? Attempt.FailWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.NotFound, null)
+            : Attempt.SucceedWithStatus<IPublishedElement?, ExternalElementStatus>(ExternalElementStatus.Success, element);
+    }
+}
+```
+
+> In 7.0.0-rc1, `ResolveAsync` returned an `ExternalElementResult` record. That type was removed for 7.0.0, so an implementation written against rc1 must switch to the `Attempt` return type.
 
 `BlockPreviewService` takes the resolver in its constructor. A subclass passes it to `base(...)`, as in the example above.
 
