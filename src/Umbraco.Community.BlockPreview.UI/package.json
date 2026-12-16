@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
-    "@open-wc/testing": "^4.0.0",
+    "@open-wc/testing": "^5.0.0",
     "@types/mocha": "^10.0.10",
     "@umbraco-cms/backoffice": "19.0.0",
     "@web/dev-server-esbuild": "^1.0.0",
