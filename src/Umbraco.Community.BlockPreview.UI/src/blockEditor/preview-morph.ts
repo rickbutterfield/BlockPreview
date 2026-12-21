@@ -36,7 +36,9 @@ export function morphPreviewMarkup(target: Element, markup: string): void {
 
     Idiomorph.morph(target, fragment, {
         morphStyle: 'innerHTML',
-        // Don't overwrite the value of a field the editor is typing into.
+        // Both options read document.activeElement, which is the outer shadow host while
+        // focus is inside a preview, so they rarely apply here. Focus and typed values
+        // survive a refresh because unchanged nodes are kept, not because of these.
         ignoreActiveValue: true,
         restoreFocus: true,
         // Previews have no head of their own to merge.
