@@ -1,7 +1,7 @@
 import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
-import { dispatchBlockPreviewRendered } from './preview-rendered-event';
+import { BlockPreviewRenderedEventDetail, dispatchBlockPreviewBeforeRender, dispatchBlockPreviewRendered } from './preview-rendered-event';
 import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
@@ -191,19 +191,26 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         if (anchor === this.#morphedAnchor && this._htmlMarkup === this.#morphedMarkup) {
             return;
         }
+        // Scripts in the page (carousels, sliders, …) get a chance to tear down
+        // components while the DOM is still the one they were built on, then to set
+        // them up again on the patched markup.
+        if (anchor === this.#morphedAnchor) {
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor));
+        }
         morphPreviewMarkup(anchor, this._htmlMarkup);
         this.#morphedAnchor = anchor;
         this.#morphedMarkup = this._htmlMarkup;
+        dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor));
+    }
 
-        // Tell scripts in the page (carousels, sliders, …) that this preview's DOM
-        // changed, so they can initialise against it.
-        dispatchBlockPreviewRendered(this, {
+    #previewEventDetail(anchor: Element): BlockPreviewRenderedEventDetail {
+        return {
             root: anchor as HTMLElement,
             contentKey: this.contentKey,
             contentElementTypeAlias: this._blockContext.contentElementTypeAlias,
             blockEditorAlias: this._blockContext.blockEditorAlias,
             documentKey: this._blockContext.unique,
-        });
+        };
     }
 
     // region Shared context observers
@@ -308,8 +315,14 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                 data.map(href => this._blockPreviewContext!.getOrCreateStylesheet(href))
             );
             const shadowRoot = this.renderRoot as ShadowRoot;
+            const anchor = this.#morphedAnchor;
+            const showingPreview = !!anchor?.isConnected;
+            // A preview that rendered before its styles arrived was measured unstyled:
+            // let scripts tear down and set up again now that the styles apply.
+            if (showingPreview) dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor!));
             shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, ...sheets];
             this._stylesheetsAdopted = true;
+            if (showingPreview) dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor!));
         }
     }
 
@@ -432,6 +445,13 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         if (isBlockActionNavigation(path)) {
             event.preventDefault();
             event.stopPropagation();
+            return;
+        }
+
+        // Interactive components (carousel arrows, tabs, …) opt out of opening the
+        // block editor: cancel the anchor's navigation but let their handlers run.
+        if (path.some(x => x instanceof Element && x.hasAttribute('data-block-preview-interactive'))) {
+            event.preventDefault();
             return;
         }
 

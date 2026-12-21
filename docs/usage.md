@@ -133,7 +133,11 @@ To fix this, BlockPreview fires a `blockpreview:rendered` DOM event whenever a p
 | `blockEditorAlias` | `string` | Alias of the block editor property. |
 | `documentKey` | `string` | Key of the document being edited. |
 
-Re-renders are patched into the existing preview rather than replacing it, so the same elements are often kept. Their attributes and children are reset to match the new HTML from the server, though, which undoes anything your script added to them (extra classes, cloned slides, wrapper elements). Set components up again every time the event fires, and if your library keeps an instance per element, destroy the old one first, as the example below does.
+Re-renders are patched into the existing preview rather than replacing it, so the same elements are often kept. Their attributes and children are reset to match the new HTML from the server, though, which undoes anything your script added to them (extra classes, cloned slides, wrapper elements). So set components up again every time `blockpreview:rendered` fires.
+
+Just before a preview that is already on the page is updated, BlockPreview fires `blockpreview:beforerender` with the same `detail`. The DOM is still the one your components were built on at that point, so tear them down there (for example, call your library's `destroy()`). The pair also fires once when the preview's stylesheets finish loading after its HTML, so components that measured the unstyled markup get set up again.
+
+Clicking a preview opens the block's editor. Add a `data-block-preview-interactive` attribute to a component's controls (or a wrapper around them) so that clicks there work the component instead.
 
 Load your script into the back office with a `backofficeEntryPoint` extension, for example in `App_Plugins/MySite/umbraco-package.json`:
 
@@ -156,17 +160,24 @@ And in `App_Plugins/MySite/block-preview-scripts.js`:
 ```js
 const carousels = new WeakMap();
 
-export const onInit = () => {
-  document.addEventListener('blockpreview:rendered', (event) => {
-    const { root, contentElementTypeAlias } = event.detail;
-    if (contentElementTypeAlias !== 'carouselBlock') return;
+const isCarouselBlock = (event) => event.detail.contentElementTypeAlias === 'carouselBlock';
 
-    root.querySelectorAll('[data-carousel]').forEach((element) => {
+export const onInit = () => {
+  document.addEventListener('blockpreview:beforerender', (event) => {
+    if (!isCarouselBlock(event)) return;
+    event.detail.root.querySelectorAll('[data-carousel]').forEach((element) => {
       carousels.get(element)?.destroy();
+      carousels.delete(element);
+    });
+  });
+
+  document.addEventListener('blockpreview:rendered', (event) => {
+    if (!isCarouselBlock(event)) return;
+    event.detail.root.querySelectorAll('[data-carousel]').forEach((element) => {
       carousels.set(element, initCarousel(element));
     });
   });
 };
 ```
 
-Here `initCarousel` stands for whatever your front end already calls to start the component, returning an object with a `destroy()` method. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.
+Here `initCarousel` stands for whatever your front end already calls to start the component, returning an object with a `destroy()` method. In your block view, put `data-block-preview-interactive` on the carousel's arrows and dots. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.

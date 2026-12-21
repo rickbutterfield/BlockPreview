@@ -5,6 +5,14 @@
  */
 export const BLOCK_PREVIEW_RENDERED_EVENT = 'blockpreview:rendered';
 
+/**
+ * Name of the DOM event fired just before a preview that is already on the page is
+ * updated in place (its markup is patched, or its stylesheets are applied). Scripts
+ * can tear down components here, while the DOM is still the one they were built on.
+ * Always followed by {@link BLOCK_PREVIEW_RENDERED_EVENT}.
+ */
+export const BLOCK_PREVIEW_BEFORE_RENDER_EVENT = 'blockpreview:beforerender';
+
 export interface BlockPreviewRenderedEventDetail {
     /**
      * The element that wraps the rendered preview HTML. It lives in the preview's
@@ -23,12 +31,8 @@ export interface BlockPreviewRenderedEventDetail {
 
 export type BlockPreviewRenderedEvent = CustomEvent<BlockPreviewRenderedEventDetail>;
 
-/**
- * Dispatches {@link BLOCK_PREVIEW_RENDERED_EVENT} from `host`. The event bubbles and
- * is composed, so it crosses shadow boundaries and reaches `document` listeners.
- */
-export function dispatchBlockPreviewRendered(host: EventTarget, detail: BlockPreviewRenderedEventDetail): BlockPreviewRenderedEvent {
-    const event = new CustomEvent<BlockPreviewRenderedEventDetail>(BLOCK_PREVIEW_RENDERED_EVENT, {
+function dispatchPreviewEvent(type: string, host: EventTarget, detail: BlockPreviewRenderedEventDetail): BlockPreviewRenderedEvent {
+    const event = new CustomEvent<BlockPreviewRenderedEventDetail>(type, {
         bubbles: true,
         composed: true,
         detail,
@@ -37,8 +41,22 @@ export function dispatchBlockPreviewRendered(host: EventTarget, detail: BlockPre
     return event;
 }
 
+/**
+ * Dispatches {@link BLOCK_PREVIEW_RENDERED_EVENT} from `host`. The event bubbles and
+ * is composed, so it crosses shadow boundaries and reaches `document` listeners.
+ */
+export function dispatchBlockPreviewRendered(host: EventTarget, detail: BlockPreviewRenderedEventDetail): BlockPreviewRenderedEvent {
+    return dispatchPreviewEvent(BLOCK_PREVIEW_RENDERED_EVENT, host, detail);
+}
+
+/** Dispatches {@link BLOCK_PREVIEW_BEFORE_RENDER_EVENT} from `host`, bubbling and composed. */
+export function dispatchBlockPreviewBeforeRender(host: EventTarget, detail: BlockPreviewRenderedEventDetail): BlockPreviewRenderedEvent {
+    return dispatchPreviewEvent(BLOCK_PREVIEW_BEFORE_RENDER_EVENT, host, detail);
+}
+
 declare global {
     interface DocumentEventMap {
         [BLOCK_PREVIEW_RENDERED_EVENT]: BlockPreviewRenderedEvent;
+        [BLOCK_PREVIEW_BEFORE_RENDER_EVENT]: BlockPreviewRenderedEvent;
     }
 }

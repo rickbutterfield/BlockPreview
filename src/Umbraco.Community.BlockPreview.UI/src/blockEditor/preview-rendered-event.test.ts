@@ -1,5 +1,11 @@
 import { expect } from '@open-wc/testing';
-import { BLOCK_PREVIEW_RENDERED_EVENT, BlockPreviewRenderedEvent, dispatchBlockPreviewRendered } from './preview-rendered-event';
+import {
+    BLOCK_PREVIEW_BEFORE_RENDER_EVENT,
+    BLOCK_PREVIEW_RENDERED_EVENT,
+    BlockPreviewRenderedEvent,
+    dispatchBlockPreviewBeforeRender,
+    dispatchBlockPreviewRendered,
+} from './preview-rendered-event';
 
 /**
  * The rendered event lets scripts (carousels, sliders, …) re-initialise after each
@@ -46,5 +52,26 @@ describe('dispatchBlockPreviewRendered', () => {
         expect(event.cancelable).to.equal(false);
         expect(event.bubbles).to.equal(true);
         expect(event.composed).to.equal(true);
+    });
+
+    it('dispatches beforerender under its own name with the same detail shape', () => {
+        const root = document.createElement('a');
+        const names: string[] = [];
+        const record = (e: Event) => names.push(e.type);
+        document.addEventListener(BLOCK_PREVIEW_BEFORE_RENDER_EVENT, record);
+        document.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, record);
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        try {
+            const event = dispatchBlockPreviewBeforeRender(host, detailFor(root));
+            dispatchBlockPreviewRendered(host, detailFor(root));
+            expect(event.detail.root).to.equal(root);
+            expect(event.composed).to.equal(true);
+        } finally {
+            document.removeEventListener(BLOCK_PREVIEW_BEFORE_RENDER_EVENT, record);
+            document.removeEventListener(BLOCK_PREVIEW_RENDERED_EVENT, record);
+            host.remove();
+        }
+        expect(names).to.deep.equal(['blockpreview:beforerender', 'blockpreview:rendered']);
     });
 });
