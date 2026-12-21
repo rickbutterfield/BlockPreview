@@ -1,132 +1,132 @@
-import { UMB_AUTH_CONTEXT as pt } from "@umbraco-cms/backoffice/auth";
-import { UmbContextToken as bt } from "@umbraco-cms/backoffice/context-api";
-import { nothing as kt, html as H, ifDefined as Be, unsafeHTML as yt, css as ae, property as C, state as N, customElement as ce } from "@umbraco-cms/backoffice/external/lit";
+import { UMB_AUTH_CONTEXT as bt } from "@umbraco-cms/backoffice/auth";
+import { UmbContextToken as yt } from "@umbraco-cms/backoffice/context-api";
+import { nothing as kt, html as J, ifDefined as Be, unsafeHTML as ft, css as ce, property as m, state as L, customElement as le } from "@umbraco-cms/backoffice/external/lit";
 import { UMB_BLOCK_WORKSPACE_CONTEXT as qe } from "@umbraco-cms/backoffice/block";
-import { UMB_PARENT_ENTITY_CONTEXT as ft } from "@umbraco-cms/backoffice/entity";
-import { UmbLitElement as _t } from "@umbraco-cms/backoffice/lit-element";
-import { UMB_PROPERTY_DATASET_CONTEXT as wt } from "@umbraco-cms/backoffice/property";
-import { UmbApiError as Ct, tryExecute as E } from "@umbraco-cms/backoffice/resources";
-import { UmbControllerBase as We } from "@umbraco-cms/backoffice/class-api";
-import { UMB_BLOCK_GRID_ENTRY_CONTEXT as vt, UMB_BLOCK_GRID_MANAGER_CONTEXT as mt } from "@umbraco-cms/backoffice/block-grid";
-import { UMB_CONTENT_WORKSPACE_CONTEXT as O } from "@umbraco-cms/backoffice/content";
-import { observeMultiple as _, UmbStringState as Oe } from "@umbraco-cms/backoffice/observable-api";
-import { UMB_BLOCK_LIST_ENTRY_CONTEXT as gt, UMB_BLOCK_LIST_MANAGER_CONTEXT as xt } from "@umbraco-cms/backoffice/block-list";
-import { UMB_BLOCK_SINGLE_ENTRY_CONTEXT as Tt, UMB_BLOCK_SINGLE_MANAGER_CONTEXT as Et } from "@umbraco-cms/backoffice/block-single";
-import { UMB_BLOCK_RTE_ENTRY_CONTEXT as St, UMB_BLOCK_RTE_MANAGER_CONTEXT as Ut } from "@umbraco-cms/backoffice/block-rte";
-import { UMB_DOCUMENT_WORKSPACE_CONTEXT as Pt } from "@umbraco-cms/backoffice/document";
-const At = {
+import { UMB_PARENT_ENTITY_CONTEXT as _t } from "@umbraco-cms/backoffice/entity";
+import { UmbLitElement as vt } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_PROPERTY_DATASET_CONTEXT as mt } from "@umbraco-cms/backoffice/property";
+import { UmbApiError as Ct, tryExecute as g } from "@umbraco-cms/backoffice/resources";
+import { observeMultiple as f, UmbStringState as De } from "@umbraco-cms/backoffice/observable-api";
+import { UmbControllerBase as Ge } from "@umbraco-cms/backoffice/class-api";
+import { UMB_BLOCK_GRID_ENTRY_CONTEXT as wt, UMB_BLOCK_GRID_MANAGER_CONTEXT as gt } from "@umbraco-cms/backoffice/block-grid";
+import { UMB_CONTENT_WORKSPACE_CONTEXT as D } from "@umbraco-cms/backoffice/content";
+import { UMB_BLOCK_LIST_ENTRY_CONTEXT as xt, UMB_BLOCK_LIST_MANAGER_CONTEXT as Tt } from "@umbraco-cms/backoffice/block-list";
+import { UMB_BLOCK_SINGLE_ENTRY_CONTEXT as Et, UMB_BLOCK_SINGLE_MANAGER_CONTEXT as St } from "@umbraco-cms/backoffice/block-single";
+import { UMB_BLOCK_RTE_ENTRY_CONTEXT as Ut, UMB_BLOCK_RTE_MANAGER_CONTEXT as Pt } from "@umbraco-cms/backoffice/block-rte";
+import { UMB_DOCUMENT_WORKSPACE_CONTEXT as At } from "@umbraco-cms/backoffice/document";
+const Bt = {
   bodySerializer: (t) => JSON.stringify(
     t,
-    (e, i) => typeof i == "bigint" ? i.toString() : i
+    (e, s) => typeof s == "bigint" ? s.toString() : s
   )
-}, Bt = ({
+}, qt = ({
   onRequest: t,
   onSseError: e,
-  onSseEvent: i,
-  responseTransformer: s,
-  responseValidator: r,
-  sseDefaultRetryDelay: o,
-  sseMaxRetryAttempts: n,
+  onSseEvent: s,
+  responseTransformer: i,
+  responseValidator: n,
+  sseDefaultRetryDelay: r,
+  sseMaxRetryAttempts: o,
   sseMaxRetryDelay: a,
   sseSleepFn: l,
   url: u,
   ...c
 }) => {
   let d;
-  const x = l ?? ((h) => new Promise((y) => setTimeout(y, h)));
+  const E = l ?? ((h) => new Promise((k) => setTimeout(k, h)));
   return { stream: async function* () {
-    let h = o ?? 3e3, y = 0;
+    let h = r ?? 3e3, k = 0;
     const U = c.signal ?? new AbortController().signal;
     for (; !U.aborted; ) {
-      y++;
-      const L = c.headers instanceof Headers ? c.headers : new Headers(c.headers);
-      d !== void 0 && L.set("Last-Event-ID", d);
+      k++;
+      const N = c.headers instanceof Headers ? c.headers : new Headers(c.headers);
+      d !== void 0 && N.set("Last-Event-ID", d);
       try {
         const P = {
           redirect: "follow",
           ...c,
           body: c.serializedBody,
-          headers: L,
+          headers: N,
           signal: U
         };
-        let v = new Request(u, P);
-        t && (v = await t(u, P));
-        const f = await (c.fetch ?? globalThis.fetch)(v);
-        if (!f.ok)
+        let C = new Request(u, P);
+        t && (C = await t(u, P));
+        const _ = await (c.fetch ?? globalThis.fetch)(C);
+        if (!_.ok)
           throw new Error(
-            `SSE failed: ${f.status} ${f.statusText}`
+            `SSE failed: ${_.status} ${_.statusText}`
           );
-        if (!f.body) throw new Error("No body in SSE response");
-        const m = f.body.pipeThrough(new TextDecoderStream()).getReader();
+        if (!_.body) throw new Error("No body in SSE response");
+        const w = _.body.pipeThrough(new TextDecoderStream()).getReader();
         let he = "";
         const Ee = () => {
           try {
-            m.cancel();
+            w.cancel();
           } catch {
           }
         };
         U.addEventListener("abort", Ee);
         try {
           for (; ; ) {
-            const { done: lt, value: ut } = await m.read();
-            if (lt) break;
-            he += ut;
+            const { done: ut, value: ht } = await w.read();
+            if (ut) break;
+            he += ht;
             const Se = he.split(`
 
 `);
             he = Se.pop() ?? "";
-            for (const ht of Se) {
-              const dt = ht.split(`
-`), X = [];
+            for (const dt of Se) {
+              const pt = dt.split(`
+`), H = [];
               let Ue;
-              for (const w of dt)
-                if (w.startsWith("data:"))
-                  X.push(w.replace(/^data:\s*/, ""));
-                else if (w.startsWith("event:"))
-                  Ue = w.replace(/^event:\s*/, "");
-                else if (w.startsWith("id:"))
-                  d = w.replace(/^id:\s*/, "");
-                else if (w.startsWith("retry:")) {
+              for (const v of pt)
+                if (v.startsWith("data:"))
+                  H.push(v.replace(/^data:\s*/, ""));
+                else if (v.startsWith("event:"))
+                  Ue = v.replace(/^event:\s*/, "");
+                else if (v.startsWith("id:"))
+                  d = v.replace(/^id:\s*/, "");
+                else if (v.startsWith("retry:")) {
                   const Ae = Number.parseInt(
-                    w.replace(/^retry:\s*/, ""),
+                    v.replace(/^retry:\s*/, ""),
                     10
                   );
                   Number.isNaN(Ae) || (h = Ae);
                 }
               let A, Pe = !1;
-              if (X.length) {
-                const w = X.join(`
+              if (H.length) {
+                const v = H.join(`
 `);
                 try {
-                  A = JSON.parse(w), Pe = !0;
+                  A = JSON.parse(v), Pe = !0;
                 } catch {
-                  A = w;
+                  A = v;
                 }
               }
-              Pe && (r && await r(A), s && (A = await s(A))), i?.({
+              Pe && (n && await n(A), i && (A = await i(A))), s?.({
                 data: A,
                 event: Ue,
                 id: d,
                 retry: h
-              }), X.length && (yield A);
+              }), H.length && (yield A);
             }
           }
         } finally {
-          U.removeEventListener("abort", Ee), m.releaseLock();
+          U.removeEventListener("abort", Ee), w.releaseLock();
         }
         break;
       } catch (P) {
-        if (e?.(P), n !== void 0 && y >= n)
+        if (e?.(P), o !== void 0 && k >= o)
           break;
-        const v = Math.min(
-          h * 2 ** (y - 1),
+        const C = Math.min(
+          h * 2 ** (k - 1),
           a ?? 3e4
         );
-        await x(v);
+        await E(C);
       }
     }
   }() };
-}, qt = (t) => {
+}, Dt = (t) => {
   switch (t) {
     case "label":
       return ".";
@@ -137,7 +137,7 @@ const At = {
     default:
       return "&";
   }
-}, Ot = (t) => {
+}, Vt = (t) => {
   switch (t) {
     case "form":
       return ",";
@@ -148,7 +148,7 @@ const At = {
     default:
       return ",";
   }
-}, Dt = (t) => {
+}, Ot = (t) => {
   switch (t) {
     case "label":
       return ".";
@@ -162,54 +162,54 @@ const At = {
 }, ze = ({
   allowReserved: t,
   explode: e,
-  name: i,
-  style: s,
-  value: r
+  name: s,
+  style: i,
+  value: n
 }) => {
   if (!e) {
-    const a = (t ? r : r.map((l) => encodeURIComponent(l))).join(Ot(s));
-    switch (s) {
+    const a = (t ? n : n.map((l) => encodeURIComponent(l))).join(Vt(i));
+    switch (i) {
       case "label":
         return `.${a}`;
       case "matrix":
-        return `;${i}=${a}`;
+        return `;${s}=${a}`;
       case "simple":
         return a;
       default:
-        return `${i}=${a}`;
+        return `${s}=${a}`;
     }
   }
-  const o = qt(s), n = r.map((a) => s === "label" || s === "simple" ? t ? a : encodeURIComponent(a) : le({
+  const r = Dt(i), o = n.map((a) => i === "label" || i === "simple" ? t ? a : encodeURIComponent(a) : ue({
     allowReserved: t,
-    name: i,
+    name: s,
     value: a
-  })).join(o);
-  return s === "label" || s === "matrix" ? o + n : n;
-}, le = ({
+  })).join(r);
+  return i === "label" || i === "matrix" ? r + o : o;
+}, ue = ({
   allowReserved: t,
   name: e,
-  value: i
+  value: s
 }) => {
-  if (i == null)
+  if (s == null)
     return "";
-  if (typeof i == "object")
+  if (typeof s == "object")
     throw new Error(
       "Deeply-nested arrays/objects aren’t supported. Provide your own `querySerializer()` to handle these."
     );
-  return `${e}=${t ? i : encodeURIComponent(i)}`;
-}, Ge = ({
+  return `${e}=${t ? s : encodeURIComponent(s)}`;
+}, je = ({
   allowReserved: t,
   explode: e,
-  name: i,
-  style: s,
-  value: r,
-  valueOnly: o
+  name: s,
+  style: i,
+  value: n,
+  valueOnly: r
 }) => {
-  if (r instanceof Date)
-    return o ? r.toISOString() : `${i}=${r.toISOString()}`;
-  if (s !== "deepObject" && !e) {
+  if (n instanceof Date)
+    return r ? n.toISOString() : `${s}=${n.toISOString()}`;
+  if (i !== "deepObject" && !e) {
     let l = [];
-    Object.entries(r).forEach(([c, d]) => {
+    Object.entries(n).forEach(([c, d]) => {
       l = [
         ...l,
         c,
@@ -217,48 +217,48 @@ const At = {
       ];
     });
     const u = l.join(",");
-    switch (s) {
+    switch (i) {
       case "form":
-        return `${i}=${u}`;
+        return `${s}=${u}`;
       case "label":
         return `.${u}`;
       case "matrix":
-        return `;${i}=${u}`;
+        return `;${s}=${u}`;
       default:
         return u;
     }
   }
-  const n = Dt(s), a = Object.entries(r).map(
-    ([l, u]) => le({
+  const o = Ot(i), a = Object.entries(n).map(
+    ([l, u]) => ue({
       allowReserved: t,
-      name: s === "deepObject" ? `${i}[${l}]` : l,
+      name: i === "deepObject" ? `${s}[${l}]` : l,
       value: u
     })
-  ).join(n);
-  return s === "label" || s === "matrix" ? n + a : a;
-}, Vt = /\{[^{}]+\}/g, Nt = ({ path: t, url: e }) => {
-  let i = e;
-  const s = e.match(Vt);
-  if (s)
-    for (const r of s) {
-      let o = !1, n = r.substring(1, r.length - 1), a = "simple";
-      n.endsWith("*") && (o = !0, n = n.substring(0, n.length - 1)), n.startsWith(".") ? (n = n.substring(1), a = "label") : n.startsWith(";") && (n = n.substring(1), a = "matrix");
-      const l = t[n];
+  ).join(o);
+  return i === "label" || i === "matrix" ? o + a : a;
+}, Lt = /\{[^{}]+\}/g, Nt = ({ path: t, url: e }) => {
+  let s = e;
+  const i = e.match(Lt);
+  if (i)
+    for (const n of i) {
+      let r = !1, o = n.substring(1, n.length - 1), a = "simple";
+      o.endsWith("*") && (r = !0, o = o.substring(0, o.length - 1)), o.startsWith(".") ? (o = o.substring(1), a = "label") : o.startsWith(";") && (o = o.substring(1), a = "matrix");
+      const l = t[o];
       if (l == null)
         continue;
       if (Array.isArray(l)) {
-        i = i.replace(
-          r,
-          ze({ explode: o, name: n, style: a, value: l })
+        s = s.replace(
+          n,
+          ze({ explode: r, name: o, style: a, value: l })
         );
         continue;
       }
       if (typeof l == "object") {
-        i = i.replace(
-          r,
-          Ge({
-            explode: o,
-            name: n,
+        s = s.replace(
+          n,
+          je({
+            explode: r,
+            name: o,
             style: a,
             value: l,
             valueOnly: !0
@@ -267,10 +267,10 @@ const At = {
         continue;
       }
       if (a === "matrix") {
-        i = i.replace(
-          r,
-          `;${le({
-            name: n,
+        s = s.replace(
+          n,
+          `;${ue({
+            name: o,
             value: l
           })}`
         );
@@ -279,73 +279,73 @@ const At = {
       const u = encodeURIComponent(
         a === "label" ? `.${l}` : l
       );
-      i = i.replace(r, u);
+      s = s.replace(n, u);
     }
-  return i;
-}, Lt = ({
+  return s;
+}, $t = ({
   baseUrl: t,
   path: e,
-  query: i,
-  querySerializer: s,
-  url: r
+  query: s,
+  querySerializer: i,
+  url: n
 }) => {
-  const o = r.startsWith("/") ? r : `/${r}`;
-  let n = (t ?? "") + o;
-  e && (n = Nt({ path: e, url: n }));
-  let a = i ? s(i) : "";
-  return a.startsWith("?") && (a = a.substring(1)), a && (n += `?${a}`), n;
+  const r = n.startsWith("/") ? n : `/${n}`;
+  let o = (t ?? "") + r;
+  e && (o = Nt({ path: e, url: o }));
+  let a = s ? i(s) : "";
+  return a.startsWith("?") && (a = a.substring(1)), a && (o += `?${a}`), o;
 };
-function $t(t) {
+function Mt(t) {
   const e = t.body !== void 0;
   if (e && t.bodySerializer)
     return "serializedBody" in t ? t.serializedBody !== void 0 && t.serializedBody !== "" ? t.serializedBody : null : t.body !== "" ? t.body : null;
   if (e)
     return t.body;
 }
-const Mt = async (t, e) => {
-  const i = typeof e == "function" ? await e(t) : e;
-  if (i)
-    return t.scheme === "bearer" ? `Bearer ${i}` : t.scheme === "basic" ? `Basic ${btoa(i)}` : i;
-}, je = ({
+const Kt = async (t, e) => {
+  const s = typeof e == "function" ? await e(t) : e;
+  if (s)
+    return t.scheme === "bearer" ? `Bearer ${s}` : t.scheme === "basic" ? `Basic ${btoa(s)}` : s;
+}, Xe = ({
   allowReserved: t,
   array: e,
-  object: i
-} = {}) => (r) => {
-  const o = [];
-  if (r && typeof r == "object")
-    for (const n in r) {
-      const a = r[n];
+  object: s
+} = {}) => (n) => {
+  const r = [];
+  if (n && typeof n == "object")
+    for (const o in n) {
+      const a = n[o];
       if (a != null)
         if (Array.isArray(a)) {
           const l = ze({
             allowReserved: t,
             explode: !0,
-            name: n,
+            name: o,
             style: "form",
             value: a,
             ...e
           });
-          l && o.push(l);
+          l && r.push(l);
         } else if (typeof a == "object") {
-          const l = Ge({
+          const l = je({
             allowReserved: t,
             explode: !0,
-            name: n,
+            name: o,
             style: "deepObject",
             value: a,
-            ...i
+            ...s
           });
-          l && o.push(l);
+          l && r.push(l);
         } else {
-          const l = le({
+          const l = ue({
             allowReserved: t,
-            name: n,
+            name: o,
             value: a
           });
-          l && o.push(l);
+          l && r.push(l);
         }
     }
-  return o.join("&");
+  return r.join("&");
 }, Rt = (t) => {
   if (!t)
     return "stream";
@@ -356,65 +356,65 @@ const Mt = async (t, e) => {
     if (e === "multipart/form-data")
       return "formData";
     if (["application/", "audio/", "image/", "video/"].some(
-      (i) => e.startsWith(i)
+      (s) => e.startsWith(s)
     ))
       return "blob";
     if (e.startsWith("text/"))
       return "text";
   }
-}, It = (t, e) => e ? !!(t.headers.has(e) || t.query?.[e] || t.headers.get("Cookie")?.includes(`${e}=`)) : !1, Kt = async ({
+}, It = (t, e) => e ? !!(t.headers.has(e) || t.query?.[e] || t.headers.get("Cookie")?.includes(`${e}=`)) : !1, Wt = async ({
   security: t,
   ...e
 }) => {
-  for (const i of t) {
-    if (It(e, i.name))
+  for (const s of t) {
+    if (It(e, s.name))
       continue;
-    const s = await Mt(i, e.auth);
-    if (!s)
+    const i = await Kt(s, e.auth);
+    if (!i)
       continue;
-    const r = i.name ?? "Authorization";
-    switch (i.in) {
+    const n = s.name ?? "Authorization";
+    switch (s.in) {
       case "query":
-        e.query || (e.query = {}), e.query[r] = s;
+        e.query || (e.query = {}), e.query[n] = i;
         break;
       case "cookie":
-        e.headers.append("Cookie", `${r}=${s}`);
+        e.headers.append("Cookie", `${n}=${i}`);
         break;
       case "header":
       default:
-        e.headers.set(r, s);
+        e.headers.set(n, i);
         break;
     }
   }
-}, De = (t) => Lt({
+}, Ve = (t) => $t({
   baseUrl: t.baseUrl,
   path: t.path,
   query: t.query,
-  querySerializer: typeof t.querySerializer == "function" ? t.querySerializer : je(t.querySerializer),
+  querySerializer: typeof t.querySerializer == "function" ? t.querySerializer : Xe(t.querySerializer),
   url: t.url
-}), Ve = (t, e) => {
-  const i = { ...t, ...e };
-  return i.baseUrl?.endsWith("/") && (i.baseUrl = i.baseUrl.substring(0, i.baseUrl.length - 1)), i.headers = Xe(t.headers, e.headers), i;
-}, Wt = (t) => {
+}), Oe = (t, e) => {
+  const s = { ...t, ...e };
+  return s.baseUrl?.endsWith("/") && (s.baseUrl = s.baseUrl.substring(0, s.baseUrl.length - 1)), s.headers = He(t.headers, e.headers), s;
+}, Gt = (t) => {
   const e = [];
-  return t.forEach((i, s) => {
-    e.push([s, i]);
+  return t.forEach((s, i) => {
+    e.push([i, s]);
   }), e;
-}, Xe = (...t) => {
+}, He = (...t) => {
   const e = new Headers();
-  for (const i of t) {
-    if (!i)
+  for (const s of t) {
+    if (!s)
       continue;
-    const s = i instanceof Headers ? Wt(i) : Object.entries(i);
-    for (const [r, o] of s)
-      if (o === null)
-        e.delete(r);
-      else if (Array.isArray(o))
-        for (const n of o)
-          e.append(r, n);
-      else o !== void 0 && e.set(
-        r,
-        typeof o == "object" ? JSON.stringify(o) : o
+    const i = s instanceof Headers ? Gt(s) : Object.entries(s);
+    for (const [n, r] of i)
+      if (r === null)
+        e.delete(n);
+      else if (Array.isArray(r))
+        for (const o of r)
+          e.append(n, o);
+      else r !== void 0 && e.set(
+        n,
+        typeof r == "object" ? JSON.stringify(r) : r
       );
   }
   return e;
@@ -427,19 +427,19 @@ class de {
     this.fns = [];
   }
   eject(e) {
-    const i = this.getInterceptorIndex(e);
-    this.fns[i] && (this.fns[i] = null);
+    const s = this.getInterceptorIndex(e);
+    this.fns[s] && (this.fns[s] = null);
   }
   exists(e) {
-    const i = this.getInterceptorIndex(e);
-    return !!this.fns[i];
+    const s = this.getInterceptorIndex(e);
+    return !!this.fns[s];
   }
   getInterceptorIndex(e) {
     return typeof e == "number" ? this.fns[e] ? e : -1 : this.fns.indexOf(e);
   }
-  update(e, i) {
-    const s = this.getInterceptorIndex(e);
-    return this.fns[s] ? (this.fns[s] = i, e) : !1;
+  update(e, s) {
+    const i = this.getInterceptorIndex(e);
+    return this.fns[i] ? (this.fns[i] = s, e) : !1;
   }
   use(e) {
     return this.fns.push(e), this.fns.length - 1;
@@ -449,7 +449,7 @@ const zt = () => ({
   error: new de(),
   request: new de(),
   response: new de()
-}), Gt = je({
+}), jt = Xe({
   allowReserved: !1,
   array: {
     explode: !0,
@@ -459,139 +459,139 @@ const zt = () => ({
     explode: !0,
     style: "deepObject"
   }
-}), jt = {
+}), Xt = {
   "Content-Type": "application/json"
-}, He = (t = {}) => ({
-  ...At,
-  headers: jt,
+}, Je = (t = {}) => ({
+  ...Bt,
+  headers: Xt,
   parseAs: "auto",
-  querySerializer: Gt,
+  querySerializer: jt,
   ...t
-}), Xt = (t = {}) => {
-  let e = Ve(He(), t);
-  const i = () => ({ ...e }), s = (u) => (e = Ve(e, u), i()), r = zt(), o = async (u) => {
+}), Ht = (t = {}) => {
+  let e = Oe(Je(), t);
+  const s = () => ({ ...e }), i = (u) => (e = Oe(e, u), s()), n = zt(), r = async (u) => {
     const c = {
       ...e,
       ...u,
       fetch: u.fetch ?? e.fetch ?? globalThis.fetch,
-      headers: Xe(e.headers, u.headers),
+      headers: He(e.headers, u.headers),
       serializedBody: void 0
     };
-    c.security && await Kt({
+    c.security && await Wt({
       ...c,
       security: c.security
     }), c.requestValidator && await c.requestValidator(c), c.body !== void 0 && c.bodySerializer && (c.serializedBody = c.bodySerializer(c.body)), (c.body === void 0 || c.serializedBody === "") && c.headers.delete("Content-Type");
-    const d = De(c);
+    const d = Ve(c);
     return { opts: c, url: d };
-  }, n = async (u) => {
-    const { opts: c, url: d } = await o(u), x = {
+  }, o = async (u) => {
+    const { opts: c, url: d } = await r(u), E = {
       redirect: "follow",
       ...c,
-      body: $t(c)
+      body: Mt(c)
     };
-    let T = new Request(d, x);
-    for (const b of r.request.fns)
-      b && (T = await b(T, c));
-    const j = c.fetch;
-    let h = await j(T);
-    for (const b of r.response.fns)
-      b && (h = await b(h, T, c));
-    const y = {
-      request: T,
+    let S = new Request(d, E);
+    for (const b of n.request.fns)
+      b && (S = await b(S, c));
+    const X = c.fetch;
+    let h = await X(S);
+    for (const b of n.response.fns)
+      b && (h = await b(h, S, c));
+    const k = {
+      request: S,
       response: h
     };
     if (h.ok) {
       const b = (c.parseAs === "auto" ? Rt(h.headers.get("Content-Type")) : c.parseAs) ?? "json";
       if (h.status === 204 || h.headers.get("Content-Length") === "0") {
-        let m;
+        let w;
         switch (b) {
           case "arrayBuffer":
           case "blob":
           case "text":
-            m = await h[b]();
+            w = await h[b]();
             break;
           case "formData":
-            m = new FormData();
+            w = new FormData();
             break;
           case "stream":
-            m = h.body;
+            w = h.body;
             break;
           case "json":
           default:
-            m = {};
+            w = {};
             break;
         }
-        return c.responseStyle === "data" ? m : {
-          data: m,
-          ...y
+        return c.responseStyle === "data" ? w : {
+          data: w,
+          ...k
         };
       }
-      let f;
+      let _;
       switch (b) {
         case "arrayBuffer":
         case "blob":
         case "formData":
         case "json":
         case "text":
-          f = await h[b]();
+          _ = await h[b]();
           break;
         case "stream":
           return c.responseStyle === "data" ? h.body : {
             data: h.body,
-            ...y
+            ...k
           };
       }
-      return b === "json" && (c.responseValidator && await c.responseValidator(f), c.responseTransformer && (f = await c.responseTransformer(f))), c.responseStyle === "data" ? f : {
-        data: f,
-        ...y
+      return b === "json" && (c.responseValidator && await c.responseValidator(_), c.responseTransformer && (_ = await c.responseTransformer(_))), c.responseStyle === "data" ? _ : {
+        data: _,
+        ...k
       };
     }
     const U = await h.text();
-    let L;
+    let N;
     try {
-      L = JSON.parse(U);
+      N = JSON.parse(U);
     } catch {
     }
-    const P = L ?? U;
-    let v = P;
-    for (const b of r.error.fns)
-      b && (v = await b(P, h, T, c));
-    if (v = v || {}, c.throwOnError)
-      throw v;
+    const P = N ?? U;
+    let C = P;
+    for (const b of n.error.fns)
+      b && (C = await b(P, h, S, c));
+    if (C = C || {}, c.throwOnError)
+      throw C;
     return c.responseStyle === "data" ? void 0 : {
-      error: v,
-      ...y
+      error: C,
+      ...k
     };
-  }, a = (u) => (c) => n({ ...c, method: u }), l = (u) => async (c) => {
-    const { opts: d, url: x } = await o(c);
-    return Bt({
+  }, a = (u) => (c) => o({ ...c, method: u }), l = (u) => async (c) => {
+    const { opts: d, url: E } = await r(c);
+    return qt({
       ...d,
       body: d.body,
       headers: d.headers,
       method: u,
-      onRequest: async (T, j) => {
-        let h = new Request(T, j);
-        for (const y of r.request.fns)
-          y && (h = await y(h, d));
+      onRequest: async (S, X) => {
+        let h = new Request(S, X);
+        for (const k of n.request.fns)
+          k && (h = await k(h, d));
         return h;
       },
-      url: x
+      url: E
     });
   };
   return {
-    buildUrl: De,
+    buildUrl: Ve,
     connect: a("CONNECT"),
     delete: a("DELETE"),
     get: a("GET"),
-    getConfig: i,
+    getConfig: s,
     head: a("HEAD"),
-    interceptors: r,
+    interceptors: n,
     options: a("OPTIONS"),
     patch: a("PATCH"),
     post: a("POST"),
     put: a("PUT"),
-    request: n,
-    setConfig: s,
+    request: o,
+    setConfig: i,
     sse: {
       connect: l("CONNECT"),
       delete: l("DELETE"),
@@ -605,13 +605,13 @@ const zt = () => ({
     },
     trace: a("TRACE")
   };
-}, k = Xt(He({
+}, y = Ht(Je({
   baseUrl: "http://localhost:26293",
   throwOnError: !0
 }));
-class S {
+class x {
   static previewGridBlock(e) {
-    return (e?.client ?? k).post({
+    return (e?.client ?? y).post({
       url: "/umbraco/block-preview/api/v1/preview/grid",
       ...e,
       headers: {
@@ -624,19 +624,19 @@ class S {
    * @deprecated
    */
   static getGridStylesheet(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/grid/stylesheet",
       ...e
     });
   }
   static getGridStylesheets(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/grid/stylesheets",
       ...e
     });
   }
   static previewListBlock(e) {
-    return (e?.client ?? k).post({
+    return (e?.client ?? y).post({
       url: "/umbraco/block-preview/api/v1/preview/list",
       ...e,
       headers: {
@@ -649,19 +649,19 @@ class S {
    * @deprecated
    */
   static getListStylesheet(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/list/stylesheet",
       ...e
     });
   }
   static getListStylesheets(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/list/stylesheets",
       ...e
     });
   }
   static previewRichTextMarkup(e) {
-    return (e?.client ?? k).post({
+    return (e?.client ?? y).post({
       url: "/umbraco/block-preview/api/v1/preview/rte",
       ...e,
       headers: {
@@ -674,19 +674,19 @@ class S {
    * @deprecated
    */
   static getRteStylesheet(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/rte/stylesheet",
       ...e
     });
   }
   static getRteStylesheets(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/rte/stylesheets",
       ...e
     });
   }
   static previewSingleBlock(e) {
-    return (e?.client ?? k).post({
+    return (e?.client ?? y).post({
       url: "/umbraco/block-preview/api/v1/preview/single",
       ...e,
       headers: {
@@ -695,32 +695,78 @@ class S {
       }
     });
   }
+  static storeDocumentValues(e) {
+    return (e?.client ?? y).post({
+      url: "/umbraco/block-preview/api/v1/preview/document-values",
+      ...e,
+      headers: {
+        "Content-Type": "application/json",
+        ...e?.headers
+      }
+    });
+  }
   static getSingleBlockStylesheets(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/preview/single/stylesheets",
       ...e
     });
   }
   static getSettings(e) {
-    return (e?.client ?? k).get({
+    return (e?.client ?? y).get({
       url: "/umbraco/block-preview/api/v1/settings",
       ...e
     });
   }
 }
-const Fe = new bt("BlockPreviewContext");
-var Ht = Object.defineProperty, g = (t, e, i, s) => {
-  for (var r = void 0, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = n(e, i, r) || r);
-  return r && Ht(e, i, r), r;
+const Fe = new yt("BlockPreviewContext"), Jt = [
+  "Umbraco.BlockGrid",
+  "Umbraco.BlockList",
+  "Umbraco.SingleBlock",
+  "Umbraco.RichText"
+];
+function Le(t, e) {
+  if (!t.documentTypeKey || !t.values)
+    return;
+  const s = (i) => !i || !!e && i.toLowerCase() === e.toLowerCase();
+  return {
+    documentTypeKey: t.documentTypeKey,
+    names: (t.variants ?? []).filter((i) => !i.segment && s(i.culture)).map((i) => ({ culture: i.culture ?? null, name: i.name })),
+    values: t.values.filter((i) => !i.segment && s(i.culture)).filter((i) => !Jt.includes(i.editorAlias ?? "")).map((i) => ({
+      alias: i.alias,
+      culture: i.culture ?? null,
+      segment: i.segment ?? null,
+      value: i.value
+    }))
+  };
+}
+class Ft {
+  constructor(e) {
+    this.store = e;
+  }
+  #e;
+  #t;
+  getKey(e) {
+    if (!e)
+      return Promise.resolve(void 0);
+    const s = JSON.stringify(e);
+    return s === this.#e && this.#t ? this.#t : (this.#e = s, this.#t = this.store(s).then((i) => i || void 0).catch(() => {
+    }), this.#t.then((i) => {
+      !i && this.#e === s && (this.#e = void 0, this.#t = void 0);
+    }), this.#t);
+  }
+}
+var Yt = Object.defineProperty, T = (t, e, s, i) => {
+  for (var n = void 0, r = t.length - 1, o; r >= 0; r--)
+    (o = t[r]) && (n = o(e, s, n) || n);
+  return n && Yt(e, s, n), n;
 };
-const Ft = ["UUI-ACTION-BAR", "UMB-BLOCK-ACTION", "UMB-BLOCK-SCALE-HANDLER"];
+const Qt = 300, Zt = ["UUI-ACTION-BAR", "UMB-BLOCK-ACTION", "UMB-BLOCK-SCALE-HANDLER"];
 function Ne(t) {
-  return t.some((s) => s instanceof Element && Ft.includes(s.tagName)) ? !t.some(
-    (s) => s instanceof Element && s.tagName === "UUI-BUTTON" && (s.getAttribute("href") ?? "").includes("block/edit")
+  return t.some((i) => i instanceof Element && Zt.includes(i.tagName)) ? !t.some(
+    (i) => i instanceof Element && i.tagName === "UUI-BUTTON" && (i.getAttribute("href") ?? "").includes("block/edit")
   ) : !1;
 }
-class p extends _t {
+class p extends vt {
   constructor() {
     super(), this._workspaceContextResolved = !1, this._isNewDocument = !1, this._htmlMarkup = "", this._isLoading = !1, this._error = null, this._stylesheetsAdopted = !1, this._requestId = 0, this._isConnected = !1, this._pointerStartPos = null, this._handleAnchorNavGuard = (e) => {
       Ne(e.composedPath()) && e.preventDefault();
@@ -728,18 +774,20 @@ class p extends _t {
       this._blockPreviewContext = e, this.observeOwnerContentType(), this.observeParentEntity(), await this.setupContextObservers();
     });
   }
+  #e;
+  #t;
   connectedCallback() {
     super.connectedCallback(), this._isConnected = !0, this.addEventListener("click", this._handleAnchorNavGuard, { capture: !0 });
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._isConnected = !1, this.removeEventListener("click", this._handleAnchorNavGuard, { capture: !0 });
+    super.disconnectedCallback(), this._isConnected = !1, clearTimeout(this.#t), this.removeEventListener("click", this._handleAnchorNavGuard, { capture: !0 });
   }
   updated(e) {
     super.updated(e), (e.has("content") || e.has("settings")) && this.renderBlockPreview();
   }
   // region Shared context observers
   observePropertyDataset() {
-    this.consumeContext(wt, (e) => {
+    this.consumeContext(mt, (e) => {
       e && (this._blockContext.culture = e.getVariantId().culture ?? "");
     });
   }
@@ -749,8 +797,8 @@ class p extends _t {
    * Shared handler called once the workspace context provides a unique + documentTypeUnique.
    * Sets up block context, triggers block value observation, and loads stylesheets.
    */
-  async handleWorkspaceData(e, i) {
-    !this._isConnected || !i || (this._blockContext.unique = e?.toString() ?? "", this._blockPreviewContext?.setUnique(this._blockContext.unique), this._blockContext.documentTypeUnique = this._ownerContentTypeUnique ?? i, this._blockPreviewContext?.setDocumentTypeUnique(this._blockContext.documentTypeUnique), this._workspaceContextResolved = !0, this.observeBlockValue(), await this.fetchAndLoadStylesheets());
+  async handleWorkspaceData(e, s) {
+    !this._isConnected || !s || (this._blockContext.unique = e?.toString() ?? "", this._blockPreviewContext?.setUnique(this._blockContext.unique), this._blockContext.documentTypeUnique = this._ownerContentTypeUnique ?? s, this._blockPreviewContext?.setDocumentTypeUnique(this._blockContext.documentTypeUnique), this._workspaceContextResolved = !0, this.observeBlockValue(), await this.fetchAndLoadStylesheets());
   }
   /**
    * Observe the nearest block workspace to resolve the content type that owns the
@@ -759,9 +807,9 @@ class p extends _t {
    */
   observeOwnerContentType() {
     this.consumeContext(qe, (e) => {
-      e && this.observe(e.content.structure.contentTypeUniques, (i) => {
-        const s = i?.[0];
-        !s || s === this._ownerContentTypeUnique || (this._ownerContentTypeUnique = s, this._blockContext.documentTypeUnique !== s && (this._blockContext.documentTypeUnique = s, this._blockPreviewContext?.setDocumentTypeUnique(s), this._workspaceContextResolved && this.renderBlockPreview()));
+      e && this.observe(e.content.structure.contentTypeUniques, (s) => {
+        const i = s?.[0];
+        !i || i === this._ownerContentTypeUnique || (this._ownerContentTypeUnique = i, this._blockContext.documentTypeUnique !== i && (this._blockContext.documentTypeUnique = i, this._blockPreviewContext?.setDocumentTypeUnique(i), this._workspaceContextResolved && this.renderBlockPreview()));
       });
     });
   }
@@ -770,18 +818,38 @@ class p extends _t {
    * found on the server, which then renders the preview against this parent instead.
    */
   observeParentEntity() {
-    this.consumeContext(ft, (e) => {
-      e && this.observe(e.parent, (i) => {
-        const s = i?.unique ?? "";
-        s !== this._blockContext.parentUnique && (this._blockContext.parentUnique = s, this._isNewDocument && this._workspaceContextResolved && this.renderBlockPreview());
+    this.consumeContext(_t, (e) => {
+      e && this.observe(e.parent, (s) => {
+        const i = s?.unique ?? "";
+        i !== this._blockContext.parentUnique && (this._blockContext.parentUnique = i, this._isNewDocument && this._workspaceContextResolved && this.renderBlockPreview());
       });
     });
   }
   /** Tracks whether the document workspace is creating a new document. */
   observeIsNewDocument(e) {
-    this.observe(e, (i) => {
-      this._isNewDocument = i === !0;
+    this.observe(e, (s) => {
+      this._isNewDocument = s === !0;
     });
+  }
+  /**
+   * Observe the document's unsaved values and name. They are overlaid on the server, so a block view that reads
+   * the page (for example `Umbraco.AssignedContentItem`) sees what the editor sees rather than the saved values.
+   * A change re-renders the preview once the editor pauses, so typing does not send a request per keystroke.
+   */
+  observeDocumentValues(e) {
+    !e?.values || !e.variants || !e.structure?.contentTypeUniques || this.observe(
+      f([e.values, e.variants, e.structure.contentTypeUniques]),
+      ([s, i, n]) => {
+        this._documentValues = {
+          documentTypeKey: n?.[0],
+          values: s,
+          variants: i
+        };
+        const r = JSON.stringify(Le(this._documentValues, this._blockContext.culture)), o = this.#e;
+        this.#e = r, !(o === void 0 || o === r || !this._workspaceContextResolved) && (clearTimeout(this.#t), this.#t = setTimeout(() => this.renderBlockPreview(), Qt));
+      },
+      "_observeDocumentValues"
+    );
   }
   /**
    * Fallback workspace observation via UMB_BLOCK_WORKSPACE_CONTEXT.
@@ -789,9 +857,9 @@ class p extends _t {
    */
   observeBlockWorkspaceFallback() {
     this._workspaceContextResolved || !this._blockPreviewContext || this._blockContext.unique !== "" || this.consumeContext(qe, async (e) => {
-      e && this.observe(e.content.structure.contentTypeUniques, async (i) => {
-        const s = i[0];
-        !this._isConnected || !s || (this._blockContext.unique = this._blockPreviewContext?.getUnique() ?? "", !this._blockContext.unique && this._blockContext.workspaceEditContentPath && (this._blockContext.unique = this.extractUniqueFromWorkspacePath(this._blockContext.workspaceEditContentPath)), this._blockContext.documentTypeUnique = s, this.observeBlockValue(), await this.fetchAndLoadStylesheets());
+      e && this.observe(e.content.structure.contentTypeUniques, async (s) => {
+        const i = s[0];
+        !this._isConnected || !i || (this._blockContext.unique = this._blockPreviewContext?.getUnique() ?? "", !this._blockContext.unique && this._blockContext.workspaceEditContentPath && (this._blockContext.unique = this.extractUniqueFromWorkspacePath(this._blockContext.workspaceEditContentPath)), this._blockContext.documentTypeUnique = i, this.observeBlockValue(), await this.fetchAndLoadStylesheets());
       });
     });
   }
@@ -799,10 +867,10 @@ class p extends _t {
     if (this._stylesheetsAdopted || !this._blockPreviewContext) return;
     const e = await this.fetchStylesheets();
     if (e && e.length > 0) {
-      const i = await Promise.all(
-        e.map((r) => this._blockPreviewContext.getOrCreateStylesheet(r))
-      ), s = this.renderRoot;
-      s.adoptedStyleSheets = [...s.adoptedStyleSheets, ...i], this._stylesheetsAdopted = !0;
+      const s = await Promise.all(
+        e.map((n) => this._blockPreviewContext.getOrCreateStylesheet(n))
+      ), i = this.renderRoot;
+      i.adoptedStyleSheets = [...i.adoptedStyleSheets, ...s], this._stylesheetsAdopted = !0;
     }
   }
   // endregion
@@ -816,14 +884,17 @@ class p extends _t {
     this._isLoading = !0, this._error = null;
     const e = ++this._requestId;
     try {
-      const { data: i, error: s } = await this._blockPreviewContext.requestQueue.enqueue(
+      if (this._blockContext.documentValuesKey = this._documentValues ? await this._blockPreviewContext.getDocumentValuesKey(
+        Le(this._documentValues, this._blockContext.culture)
+      ) : void 0, this._requestId !== e) return;
+      const { data: s, error: i } = await this._blockPreviewContext.requestQueue.enqueue(
         () => this.callPreviewApi()
       );
       if (this._requestId !== e) return;
-      i != null ? (this._htmlMarkup = i, this._isLoading = !1) : s ? (this._error = Ct.isUmbApiError(s) ? s.message : this.localize.term("blockPreview_renderError"), this._isLoading = !1) : this._isLoading = !1;
-    } catch (i) {
+      s != null ? (this._htmlMarkup = s, this._isLoading = !1) : i ? (this._error = Ct.isUmbApiError(i) ? i.message : this.localize.term("blockPreview_renderError"), this._isLoading = !1) : this._isLoading = !1;
+    } catch (s) {
       if (this._requestId !== e) return;
-      this._error = this.localize.term("blockPreview_renderFailed"), this._isLoading = !1, console.error("Block preview error:", i);
+      this._error = this.localize.term("blockPreview_renderFailed"), this._isLoading = !1, console.error("Block preview error:", s);
     }
   }
   /**
@@ -837,8 +908,8 @@ class p extends _t {
   // endregion
   // region Utilities
   extractUniqueFromWorkspacePath(e) {
-    const i = e.match(/\/workspace\/document\/edit\/([a-f0-9-]{36})/i);
-    return i ? i[1] : "";
+    const s = e.match(/\/workspace\/document\/edit\/([a-f0-9-]{36})/i);
+    return s ? s[1] : "";
   }
   _handlePointerDown(e) {
     this._pointerStartPos = { x: e.clientX, y: e.clientY };
@@ -849,42 +920,42 @@ class p extends _t {
         e.preventDefault(), e.stopPropagation();
         return;
       }
-      const o = Math.abs(e.clientX - this._pointerStartPos.x), n = Math.abs(e.clientY - this._pointerStartPos.y);
-      if (this._pointerStartPos = null, o > 5 || n > 5) {
+      const r = Math.abs(e.clientX - this._pointerStartPos.x), o = Math.abs(e.clientY - this._pointerStartPos.y);
+      if (this._pointerStartPos = null, r > 5 || o > 5) {
         e.preventDefault(), e.stopPropagation();
         return;
       }
     }
     this._pointerStartPos = null;
-    const s = e.composedPath();
-    if (Ne(s)) {
+    const i = e.composedPath();
+    if (Ne(i)) {
       e.preventDefault(), e.stopPropagation();
       return;
     }
-    if (s.filter((o) => o instanceof Element && o.tagName === "A" && o.hasAttribute("data-block-preview-link")).length > 0) {
+    if (i.filter((r) => r instanceof Element && r.tagName === "A" && r.hasAttribute("data-block-preview-link")).length > 0) {
       e.preventDefault(), e.stopPropagation();
-      const o = s.find((n) => n instanceof Element && n.tagName === "A" && n.classList.contains("block-preview-edit"));
-      o instanceof Element ? window.history.pushState({}, "", o.getAttribute("href")) : window.history.pushState({}, "", this._blockContext.workspaceEditContentPath);
+      const r = i.find((o) => o instanceof Element && o.tagName === "A" && o.classList.contains("block-preview-edit"));
+      r instanceof Element ? window.history.pushState({}, "", r.getAttribute("href")) : window.history.pushState({}, "", this._blockContext.workspaceEditContentPath);
       return;
     }
   }
   // endregion
   // region Rendering
   render() {
-    return H`
-            ${this._isLoading ? H`<div class="preview-alert preview-alert-info"><uui-loader></uui-loader> <umb-localize key="blockPreview_loading">Loading preview...</umb-localize></div>` : this._error ? H`<div class="preview-alert preview-alert-error" role="alert">${this._error}</div>` : this._htmlMarkup ? H`<a
+    return J`
+            ${this._isLoading ? J`<div class="preview-alert preview-alert-info"><uui-loader></uui-loader> <umb-localize key="blockPreview_loading">Loading preview...</umb-localize></div>` : this._error ? J`<div class="preview-alert preview-alert-error" role="alert">${this._error}</div>` : this._htmlMarkup ? J`<a
                             href=${Be(this._blockContext.workspaceEditContentPath)}
                             @pointerdown=${this._handlePointerDown}
                             @click=${this._handleClick}
                             aria-label=${this.localize.term("blockPreview_editBlock")}
                             class="block-preview-edit"
 							title=${Be(this._blockContext.contentElementTypeAlias)}
-                        >${yt(this._htmlMarkup)}</a>` : kt}
+                        >${ft(this._htmlMarkup)}</a>` : kt}
         `;
   }
   static {
     this.styles = [
-      ae`
+      ce`
             a.block-preview-edit {
                 display: block;
                 color: inherit;
@@ -940,79 +1011,82 @@ class p extends _t {
     ];
   }
 }
-g([
-  C({ attribute: !1, hasChanged: (t, e) => JSON.stringify(t) !== JSON.stringify(e) })
+T([
+  m({ attribute: !1, hasChanged: (t, e) => JSON.stringify(t) !== JSON.stringify(e) })
 ], p.prototype, "content");
-g([
-  C({ attribute: !1, hasChanged: (t, e) => JSON.stringify(t) !== JSON.stringify(e) })
+T([
+  m({ attribute: !1, hasChanged: (t, e) => JSON.stringify(t) !== JSON.stringify(e) })
 ], p.prototype, "settings");
-g([
-  C({ attribute: !1 })
+T([
+  m({ attribute: !1 })
 ], p.prototype, "contentKey");
-g([
-  C({ attribute: !1 })
+T([
+  m({ attribute: !1 })
 ], p.prototype, "config");
-g([
-  C({ attribute: !1 })
+T([
+  m({ attribute: !1 })
 ], p.prototype, "unpublished");
-g([
-  C({ attribute: !1 })
+T([
+  m({ attribute: !1 })
 ], p.prototype, "icon");
-g([
-  C({ attribute: !1 })
+T([
+  m({ attribute: !1 })
 ], p.prototype, "label");
-g([
-  N()
+T([
+  L()
 ], p.prototype, "_htmlMarkup");
-g([
-  N()
+T([
+  L()
 ], p.prototype, "_isLoading");
-g([
-  N()
+T([
+  L()
 ], p.prototype, "_error");
-class ue {
+class j {
   #e;
   constructor(e) {
     this.#e = e;
   }
-  async previewGridBlock(e, i) {
-    return await E(this.#e, S.previewGridBlock({ body: e, query: i }));
+  async previewGridBlock(e, s) {
+    return await g(this.#e, x.previewGridBlock({ body: e, query: s }));
   }
-  async previewListBlock(e, i) {
-    return await E(this.#e, S.previewListBlock({ body: e, query: i }));
+  async previewListBlock(e, s) {
+    return await g(this.#e, x.previewListBlock({ body: e, query: s }));
   }
-  async previewSingleBlock(e, i) {
-    return await E(this.#e, S.previewSingleBlock({ body: e, query: i }));
+  async previewSingleBlock(e, s) {
+    return await g(this.#e, x.previewSingleBlock({ body: e, query: s }));
   }
-  async previewRichTextMarkup(e, i) {
-    return await E(this.#e, S.previewRichTextMarkup({ body: e, query: i }));
+  async previewRichTextMarkup(e, s) {
+    return await g(this.#e, x.previewRichTextMarkup({ body: e, query: s }));
   }
   async getGridStylesheets(e) {
-    return await E(this.#e, S.getGridStylesheets({ query: e }));
+    return await g(this.#e, x.getGridStylesheets({ query: e }));
   }
   async getListStylesheets(e) {
-    return await E(this.#e, S.getListStylesheets({ query: e }));
+    return await g(this.#e, x.getListStylesheets({ query: e }));
   }
   async getSingleBlockStylesheets(e) {
-    return await E(this.#e, S.getSingleBlockStylesheets({ query: e }));
+    return await g(this.#e, x.getSingleBlockStylesheets({ query: e }));
   }
   async getRteStylesheets(e) {
-    return await E(this.#e, S.getRteStylesheets({ query: e }));
+    return await g(this.#e, x.getRteStylesheets({ query: e }));
+  }
+  async storeDocumentValues(e) {
+    return await g(this.#e, x.storeDocumentValues({ body: e }));
   }
 }
-class Jt {
+class es {
   #e;
   constructor(e) {
     this.#e = e;
   }
   async getSettings() {
-    return await E(this.#e, S.getSettings());
+    return await g(this.#e, x.getSettings());
   }
 }
-class Yt extends We {
+class ts extends Ge {
   #e;
   constructor(e) {
-    super(e), this.#e = new Jt(e);
+    super(e), this.#e = new es(e);
   }
   async getSettings() {
     const e = await this.#e.getSettings();
@@ -1020,29 +1094,29 @@ class Yt extends We {
       return e.data;
   }
 }
-const Qt = 300;
-function Zt(t, e, i) {
-  const s = (e.areas?.length ?? 0) > 0, r = !t.layoutAreas && !!e.layoutAreas;
-  return s && r && i.managerObserved ? { kind: "render", reason: "layout-areas-arrived" } : i.hasMarkup && !!e.layout && (e.layout.columnSpan !== t.layout?.columnSpan || e.layout.rowSpan !== t.layout?.rowSpan) ? { kind: "debounce", reason: "resized", delayMs: Qt } : { kind: "none" };
+const ss = 300;
+function is(t, e, s) {
+  const i = (e.areas?.length ?? 0) > 0, n = !t.layoutAreas && !!e.layoutAreas;
+  return i && n && s.managerObserved ? { kind: "render", reason: "layout-areas-arrived" } : s.hasMarkup && !!e.layout && (e.layout.columnSpan !== t.layout?.columnSpan || e.layout.rowSpan !== t.layout?.rowSpan) ? { kind: "debounce", reason: "resized", delayMs: ss } : { kind: "none" };
 }
-class ei {
+class ns {
   #e;
-  schedule(e, i) {
-    clearTimeout(this.#e), this.#e = setTimeout(i, e);
+  schedule(e, s) {
+    clearTimeout(this.#e), this.#e = setTimeout(s, e);
   }
   cancel() {
     clearTimeout(this.#e);
   }
 }
-var ti = Object.defineProperty, ii = Object.getOwnPropertyDescriptor, Je = (t) => {
+var os = Object.defineProperty, rs = Object.getOwnPropertyDescriptor, Ye = (t) => {
   throw TypeError(t);
-}, Ye = (t, e, i, s) => {
-  for (var r = s > 1 ? void 0 : s ? ii(e, i) : e, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = (s ? n(e, i, r) : n(r)) || r);
-  return s && r && ti(e, i, r), r;
-}, we = (t, e, i) => e.has(t) || Je("Cannot " + i), q = (t, e, i) => (we(t, e, "read from private field"), i ? i.call(t) : e.get(t)), F = (t, e, i) => e.has(t) ? Je("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), Le = (t, e, i, s) => (we(t, e, "write to private field"), e.set(t, i), i), $ = (t, e, i) => (we(t, e, "access private method"), i), M, B, Qe, R, Q, Ze, oe;
-const si = "block-grid-preview";
-let z = class extends p {
+}, Qe = (t, e, s, i) => {
+  for (var n = i > 1 ? void 0 : i ? rs(e, s) : e, r = t.length - 1, o; r >= 0; r--)
+    (o = t[r]) && (n = (i ? o(e, s, n) : o(n)) || n);
+  return i && n && os(e, s, n), n;
+}, ve = (t, e, s) => e.has(t) || Ye("Cannot " + s), q = (t, e, s) => (ve(t, e, "read from private field"), s ? s.call(t) : e.get(t)), F = (t, e, s) => e.has(t) ? Ye("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, s), $e = (t, e, s, i) => (ve(t, e, "write to private field"), e.set(t, s), s), $ = (t, e, s) => (ve(t, e, "access private method"), s), M, B, Ze, K, Z, et, ae;
+const as = "block-grid-preview";
+let G = class extends p {
   constructor() {
     super(), F(this, B), F(this, M), this._blockContext = {
       unique: "",
@@ -1064,7 +1138,7 @@ let z = class extends p {
       expose: [],
       contentData: [],
       settingsData: []
-    }, F(this, R, !1), F(this, Q, new ei()), Le(this, M, new ue(this));
+    }, F(this, K, !1), F(this, Z, new ns()), $e(this, M, new j(this));
   }
   set blockGridValue(t) {
     const e = t ? { ...t } : {};
@@ -1074,15 +1148,15 @@ let z = class extends p {
     return this._blockGridValue;
   }
   async setupContextObservers() {
-    this.observePropertyDataset(), await $(this, B, Qe).call(this);
+    this.observePropertyDataset(), await $(this, B, Ze).call(this);
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), q(this, Q).cancel();
+    super.disconnectedCallback(), q(this, Z).cancel();
   }
   observeBlockValue() {
-    this.consumeContext(vt, async (t) => {
+    this.consumeContext(wt, async (t) => {
       t && this.observe(
-        _([
+        f([
           t.contentKey,
           t.settingsKey,
           t.workspaceEditContentPath,
@@ -1094,28 +1168,28 @@ let z = class extends p {
         ]),
         async ([
           e,
-          i,
           s,
+          i,
+          n,
           r,
           o,
-          n,
           a,
           l
         ]) => {
           const u = this._blockContext.layout?.columnSpan, c = this._blockContext.layout?.rowSpan, d = this._blockContext.layoutAreas;
-          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = i ?? "", this._blockContext.workspaceEditContentPath = s ?? "", this._blockContext.contentElementTypeAlias = r ?? "", this._blockContext.contentElementTypeKey = o ?? "", this._blockContext.areas = n, this._blockContext.layout = a, this._blockContext.layoutAreas = l, !q(this, R) && this._blockContext.contentUdi && (Le(this, R, !0), await $(this, B, Ze).call(this));
-          const x = Zt(
+          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = s ?? "", this._blockContext.workspaceEditContentPath = i ?? "", this._blockContext.contentElementTypeAlias = n ?? "", this._blockContext.contentElementTypeKey = r ?? "", this._blockContext.areas = o, this._blockContext.layout = a, this._blockContext.layoutAreas = l, !q(this, K) && this._blockContext.contentUdi && ($e(this, K, !0), await $(this, B, et).call(this));
+          const E = is(
             { layoutAreas: d, layout: { columnSpan: u, rowSpan: c } },
-            { areas: n, layoutAreas: l, layout: a },
-            { hasMarkup: !!this._htmlMarkup, managerObserved: q(this, R) }
+            { areas: o, layoutAreas: l, layout: a },
+            { hasMarkup: !!this._htmlMarkup, managerObserved: q(this, K) }
           );
-          x.kind === "render" ? (this.blockGridValue = {
+          E.kind === "render" ? (this.blockGridValue = {
             ...this._blockGridValue,
-            layout: { "Umbraco.BlockGrid": $(this, B, oe).call(this) }
-          }, this.renderBlockPreview()) : x.kind === "debounce" && (this.blockGridValue = {
+            layout: { "Umbraco.BlockGrid": $(this, B, ae).call(this) }
+          }, this.renderBlockPreview()) : E.kind === "debounce" && (this.blockGridValue = {
             ...this._blockGridValue,
-            layout: { "Umbraco.BlockGrid": $(this, B, oe).call(this) }
-          }, q(this, Q).schedule(x.delayMs, () => this.renderBlockPreview()));
+            layout: { "Umbraco.BlockGrid": $(this, B, ae).call(this) }
+          }, q(this, Z).schedule(E.delayMs, () => this.renderBlockPreview()));
         }
       );
     });
@@ -1127,6 +1201,7 @@ let z = class extends p {
         blockEditorAlias: this._blockContext.blockEditorAlias,
         nodeKey: this._blockContext.unique,
         parentKey: this._blockContext.parentUnique || void 0,
+        documentValuesKey: this._blockContext.documentValuesKey,
         contentElementAlias: this._blockContext.contentElementTypeAlias,
         documentTypeUnique: this._blockContext.documentTypeUnique,
         contentUdi: this._blockContext.contentUdi,
@@ -1149,13 +1224,13 @@ let z = class extends p {
 };
 M = /* @__PURE__ */ new WeakMap();
 B = /* @__PURE__ */ new WeakSet();
-Qe = async function() {
+Ze = async function() {
   try {
-    await this.getContext(O, { passContextAliasMatches: !0 }), this.consumeContext(O, (t) => {
-      t && (this.observeIsNewDocument(t.isNew), this.observe(
-        _([t.unique, t.structure.contentTypeUniques]),
-        async ([e, i]) => {
-          await this.handleWorkspaceData(e?.toString(), i?.[0]);
+    await this.getContext(D, { passContextAliasMatches: !0 }), this.consumeContext(D, (t) => {
+      t && (this.observeIsNewDocument(t.isNew), this.observeDocumentValues(t), this.observe(
+        f([t.unique, t.structure.contentTypeUniques]),
+        async ([e, s]) => {
+          await this.handleWorkspaceData(e?.toString(), s?.[0]);
         }
       ));
     }).passContextAliasMatches();
@@ -1163,34 +1238,34 @@ Qe = async function() {
     this.observeBlockWorkspaceFallback();
   }
 };
-R = /* @__PURE__ */ new WeakMap();
-Q = /* @__PURE__ */ new WeakMap();
-Ze = async function() {
-  this.consumeContext(mt, (t) => {
+K = /* @__PURE__ */ new WeakMap();
+Z = /* @__PURE__ */ new WeakMap();
+et = async function() {
+  this.consumeContext(gt, (t) => {
     t && this.observe(
-      _([
+      f([
         t.contents,
         t.settings,
         t.exposes,
         t.propertyAlias
       ]),
-      async ([e, i, s, r]) => {
-        this._blockContext.blockEditorAlias = r ?? "", this.blockGridValue = {
+      async ([e, s, i, n]) => {
+        this._blockContext.blockEditorAlias = n ?? "", this.blockGridValue = {
           contentData: e ?? [],
-          settingsData: i ?? [],
-          expose: s ?? [],
-          layout: { "Umbraco.BlockGrid": $(this, B, oe).call(this) }
-        }, this._blockContext.blockIndex = (e ?? []).findIndex((o) => o.key === this._blockContext.contentUdi), !this._htmlMarkup && !this._isLoading && this.renderBlockPreview();
+          settingsData: s ?? [],
+          expose: i ?? [],
+          layout: { "Umbraco.BlockGrid": $(this, B, ae).call(this) }
+        }, this._blockContext.blockIndex = (e ?? []).findIndex((r) => r.key === this._blockContext.contentUdi), !this._htmlMarkup && !this._isLoading && this.renderBlockPreview();
       }
     );
   });
 };
-oe = function() {
+ae = function() {
   return [
     {
-      areas: this._blockContext.areas.map((i) => ({
-        key: i.key,
-        items: this._blockContext.layoutAreas?.find((r) => r.key === i.key)?.items ?? []
+      areas: this._blockContext.areas.map((s) => ({
+        key: s.key,
+        items: this._blockContext.layoutAreas?.find((n) => n.key === s.key)?.items ?? []
       })),
       columnSpan: this._blockContext.layout?.columnSpan ?? 0,
       rowSpan: this._blockContext.layout?.rowSpan ?? 0,
@@ -1201,9 +1276,9 @@ oe = function() {
     }
   ];
 };
-z.styles = [
+G.styles = [
   ...p.styles,
-  ae`
+  ce`
             :host {
                 display: block;
                 height: 100%;
@@ -1214,23 +1289,23 @@ z.styles = [
             }
         `
 ];
-Ye([
-  C({ attribute: !1 })
-], z.prototype, "blockGridValue", 1);
-z = Ye([
-  ce(si)
-], z);
-var ri = Object.defineProperty, ni = Object.getOwnPropertyDescriptor, et = (t) => {
+Qe([
+  m({ attribute: !1 })
+], G.prototype, "blockGridValue", 1);
+G = Qe([
+  le(as)
+], G);
+var cs = Object.defineProperty, ls = Object.getOwnPropertyDescriptor, tt = (t) => {
   throw TypeError(t);
-}, Ce = (t, e, i, s) => {
-  for (var r = s > 1 ? void 0 : s ? ni(e, i) : e, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = (s ? n(e, i, r) : n(r)) || r);
-  return s && r && ri(e, i, r), r;
-}, ve = (t, e, i) => e.has(t) || et("Cannot " + i), pe = (t, e, i) => (ve(t, e, "read from private field"), e.get(t)), be = (t, e, i) => e.has(t) ? et("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), $e = (t, e, i, s) => (ve(t, e, "write to private field"), e.set(t, i), i), Me = (t, e, i) => (ve(t, e, "access private method"), i), I, Z, tt, ee, it;
-const oi = "block-list-preview";
-let D = class extends p {
+}, me = (t, e, s, i) => {
+  for (var n = i > 1 ? void 0 : i ? ls(e, s) : e, r = t.length - 1, o; r >= 0; r--)
+    (o = t[r]) && (n = (i ? o(e, s, n) : o(n)) || n);
+  return i && n && cs(e, s, n), n;
+}, Ce = (t, e, s) => e.has(t) || tt("Cannot " + s), pe = (t, e, s) => (Ce(t, e, "read from private field"), e.get(t)), be = (t, e, s) => e.has(t) ? tt("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, s), Me = (t, e, s, i) => (Ce(t, e, "write to private field"), e.set(t, s), s), Ke = (t, e, s) => (Ce(t, e, "access private method"), s), R, ee, st, te, it;
+const us = "block-list-preview";
+let V = class extends p {
   constructor() {
-    super(), be(this, Z), be(this, I), this._blockContext = {
+    super(), be(this, ee), be(this, R), this._blockContext = {
       unique: "",
       parentUnique: "",
       documentTypeUnique: "",
@@ -1247,7 +1322,7 @@ let D = class extends p {
       expose: [],
       contentData: [],
       settingsData: []
-    }, be(this, ee, !1), $e(this, I, new ue(this));
+    }, be(this, te, !1), Me(this, R, new j(this));
   }
   set blockListValue(t) {
     const e = t ? { ...t } : {};
@@ -1257,12 +1332,12 @@ let D = class extends p {
     return this._blockListValue;
   }
   async setupContextObservers() {
-    this.observePropertyDataset(), await Me(this, Z, tt).call(this);
+    this.observePropertyDataset(), await Ke(this, ee, st).call(this);
   }
   observeBlockValue() {
-    this.consumeContext(gt, (t) => {
+    this.consumeContext(xt, (t) => {
       t && this.observe(
-        _([
+        f([
           t.contentKey,
           t.settingsKey,
           t.workspaceEditContentPath,
@@ -1271,23 +1346,24 @@ let D = class extends p {
         ]),
         async ([
           e,
-          i,
           s,
-          r,
-          o
+          i,
+          n,
+          r
         ]) => {
-          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = i ?? "", this._blockContext.workspaceEditContentPath = s ?? "", this._blockContext.contentElementTypeAlias = r ?? "", this._blockContext.contentElementTypeKey = o ?? "", !pe(this, ee) && this._blockContext.contentUdi && ($e(this, ee, !0), await Me(this, Z, it).call(this));
+          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = s ?? "", this._blockContext.workspaceEditContentPath = i ?? "", this._blockContext.contentElementTypeAlias = n ?? "", this._blockContext.contentElementTypeKey = r ?? "", !pe(this, te) && this._blockContext.contentUdi && (Me(this, te, !0), await Ke(this, ee, it).call(this));
         }
       );
     });
   }
   async callPreviewApi() {
-    return await pe(this, I).previewListBlock(
+    return await pe(this, R).previewListBlock(
       JSON.stringify(this.blockListValue),
       {
         blockEditorAlias: this._blockContext.blockEditorAlias,
         nodeKey: this._blockContext.unique,
         parentKey: this._blockContext.parentUnique || void 0,
+        documentValuesKey: this._blockContext.documentValuesKey,
         contentElementAlias: this._blockContext.contentElementTypeAlias,
         documentTypeUnique: this._blockContext.documentTypeUnique,
         contentUdi: this._blockContext.contentUdi,
@@ -1298,7 +1374,7 @@ let D = class extends p {
     );
   }
   async fetchStylesheets() {
-    const { data: t } = await pe(this, I).getListStylesheets({
+    const { data: t } = await pe(this, R).getListStylesheets({
       documentTypeUnique: this._blockContext.documentTypeUnique,
       nodeKey: this._blockContext.unique
     });
@@ -1308,15 +1384,15 @@ let D = class extends p {
     return super.validatePreviewData() && this._blockContext.contentUdi !== "";
   }
 };
-I = /* @__PURE__ */ new WeakMap();
-Z = /* @__PURE__ */ new WeakSet();
-tt = async function() {
+R = /* @__PURE__ */ new WeakMap();
+ee = /* @__PURE__ */ new WeakSet();
+st = async function() {
   try {
-    await this.getContext(O, { passContextAliasMatches: !0 }), this.consumeContext(O, (t) => {
-      t && (this.observeIsNewDocument(t.isNew), this.observe(
-        _([t.unique, t.structure.contentTypeUniques]),
-        async ([e, i]) => {
-          await this.handleWorkspaceData(e?.toString(), i?.[0]);
+    await this.getContext(D, { passContextAliasMatches: !0 }), this.consumeContext(D, (t) => {
+      t && (this.observeIsNewDocument(t.isNew), this.observeDocumentValues(t), this.observe(
+        f([t.unique, t.structure.contentTypeUniques]),
+        async ([e, s]) => {
+          await this.handleWorkspaceData(e?.toString(), s?.[0]);
         }
       ));
     }).passContextAliasMatches();
@@ -1324,11 +1400,11 @@ tt = async function() {
     this.observeBlockWorkspaceFallback();
   }
 };
-ee = /* @__PURE__ */ new WeakMap();
+te = /* @__PURE__ */ new WeakMap();
 it = function() {
-  this.consumeContext(xt, (t) => {
+  this.consumeContext(Tt, (t) => {
     t && this.observe(
-      _([
+      f([
         t.contents,
         t.settings,
         t.layouts,
@@ -1337,26 +1413,26 @@ it = function() {
       ]),
       async ([
         e,
-        i,
         s,
-        r,
-        o
+        i,
+        n,
+        r
       ]) => {
-        this._blockContext.blockEditorAlias = o ?? "", this.blockListValue = {
-          contentData: e?.filter((n) => n.key === this._blockContext.contentUdi) ?? [],
-          settingsData: i?.filter((n) => n.key === this._blockContext.settingsUdi) ?? [],
-          expose: r?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? [],
+        this._blockContext.blockEditorAlias = r ?? "", this.blockListValue = {
+          contentData: e?.filter((o) => o.key === this._blockContext.contentUdi) ?? [],
+          settingsData: s?.filter((o) => o.key === this._blockContext.settingsUdi) ?? [],
+          expose: n?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? [],
           layout: {
-            "Umbraco.BlockList": s?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? []
+            "Umbraco.BlockList": i?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? []
           }
         }, this._blockContext.blockIndex = e?.indexOf(this.blockListValue.contentData[0]), !this._htmlMarkup && !this._isLoading && this.renderBlockPreview();
       }
     );
   });
 };
-D.styles = [
+V.styles = [
   ...p.styles,
-  ae`
+  ce`
             :host {
                 display: block;
                 height: 100%;
@@ -1367,26 +1443,26 @@ D.styles = [
             }
         `
 ];
-Ce([
-  N()
-], D.prototype, "_blockListValue", 2);
-Ce([
-  C({ attribute: !1 })
-], D.prototype, "blockListValue", 1);
-D = Ce([
-  ce(oi)
-], D);
-var ai = Object.defineProperty, ci = Object.getOwnPropertyDescriptor, st = (t) => {
+me([
+  L()
+], V.prototype, "_blockListValue", 2);
+me([
+  m({ attribute: !1 })
+], V.prototype, "blockListValue", 1);
+V = me([
+  le(us)
+], V);
+var hs = Object.defineProperty, ds = Object.getOwnPropertyDescriptor, nt = (t) => {
   throw TypeError(t);
-}, me = (t, e, i, s) => {
-  for (var r = s > 1 ? void 0 : s ? ci(e, i) : e, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = (s ? n(e, i, r) : n(r)) || r);
-  return s && r && ai(e, i, r), r;
-}, ge = (t, e, i) => e.has(t) || st("Cannot " + i), ke = (t, e, i) => (ge(t, e, "read from private field"), e.get(t)), ye = (t, e, i) => e.has(t) ? st("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), Re = (t, e, i, s) => (ge(t, e, "write to private field"), e.set(t, i), i), Ie = (t, e, i) => (ge(t, e, "access private method"), i), K, te, rt, ie, nt;
-const li = "block-single-preview";
-let V = class extends p {
+}, we = (t, e, s, i) => {
+  for (var n = i > 1 ? void 0 : i ? ds(e, s) : e, r = t.length - 1, o; r >= 0; r--)
+    (o = t[r]) && (n = (i ? o(e, s, n) : o(n)) || n);
+  return i && n && hs(e, s, n), n;
+}, ge = (t, e, s) => e.has(t) || nt("Cannot " + s), ye = (t, e, s) => (ge(t, e, "read from private field"), e.get(t)), ke = (t, e, s) => e.has(t) ? nt("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, s), Re = (t, e, s, i) => (ge(t, e, "write to private field"), e.set(t, s), s), Ie = (t, e, s) => (ge(t, e, "access private method"), s), I, se, ot, ie, rt;
+const ps = "block-single-preview";
+let O = class extends p {
   constructor() {
-    super(), ye(this, te), ye(this, K), this._blockContext = {
+    super(), ke(this, se), ke(this, I), this._blockContext = {
       unique: "",
       parentUnique: "",
       documentTypeUnique: "",
@@ -1403,7 +1479,7 @@ let V = class extends p {
       expose: [],
       contentData: [],
       settingsData: []
-    }, ye(this, ie, !1), Re(this, K, new ue(this));
+    }, ke(this, ie, !1), Re(this, I, new j(this));
   }
   set blockSingleValue(t) {
     const e = t ? { ...t } : {};
@@ -1413,12 +1489,12 @@ let V = class extends p {
     return this._blockSingleValue;
   }
   async setupContextObservers() {
-    this.observePropertyDataset(), await Ie(this, te, rt).call(this);
+    this.observePropertyDataset(), await Ie(this, se, ot).call(this);
   }
   observeBlockValue() {
-    this.consumeContext(Tt, (t) => {
+    this.consumeContext(Et, (t) => {
       t && this.observe(
-        _([
+        f([
           t.contentKey,
           t.settingsKey,
           t.workspaceEditContentPath,
@@ -1427,23 +1503,24 @@ let V = class extends p {
         ]),
         async ([
           e,
-          i,
           s,
-          r,
-          o
+          i,
+          n,
+          r
         ]) => {
-          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = i ?? "", this._blockContext.workspaceEditContentPath = s ?? "", this._blockContext.contentElementTypeAlias = r ?? "", this._blockContext.contentElementTypeKey = o ?? "", ke(this, ie) || (Re(this, ie, !0), await Ie(this, te, nt).call(this));
+          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = s ?? "", this._blockContext.workspaceEditContentPath = i ?? "", this._blockContext.contentElementTypeAlias = n ?? "", this._blockContext.contentElementTypeKey = r ?? "", ye(this, ie) || (Re(this, ie, !0), await Ie(this, se, rt).call(this));
         }
       );
     });
   }
   async callPreviewApi() {
-    return await ke(this, K).previewSingleBlock(
+    return await ye(this, I).previewSingleBlock(
       JSON.stringify(this.blockSingleValue),
       {
         blockEditorAlias: this._blockContext.blockEditorAlias,
         nodeKey: this._blockContext.unique,
         parentKey: this._blockContext.parentUnique || void 0,
+        documentValuesKey: this._blockContext.documentValuesKey,
         contentElementAlias: this._blockContext.contentElementTypeAlias,
         documentTypeUnique: this._blockContext.documentTypeUnique,
         contentUdi: this._blockContext.contentUdi,
@@ -1454,7 +1531,7 @@ let V = class extends p {
     );
   }
   async fetchStylesheets() {
-    const { data: t } = await ke(this, K).getSingleBlockStylesheets({
+    const { data: t } = await ye(this, I).getSingleBlockStylesheets({
       documentTypeUnique: this._blockContext.documentTypeUnique,
       nodeKey: this._blockContext.unique
     });
@@ -1464,15 +1541,15 @@ let V = class extends p {
     return super.validatePreviewData() && this._blockContext.contentUdi !== "";
   }
 };
-K = /* @__PURE__ */ new WeakMap();
-te = /* @__PURE__ */ new WeakSet();
-rt = async function() {
+I = /* @__PURE__ */ new WeakMap();
+se = /* @__PURE__ */ new WeakSet();
+ot = async function() {
   try {
-    await this.getContext(O, { passContextAliasMatches: !0 }), this.consumeContext(O, (t) => {
-      t && (this.observeIsNewDocument(t.isNew), this.observe(
-        _([t.unique, t.structure.contentTypeUniques]),
-        async ([e, i]) => {
-          await this.handleWorkspaceData(e?.toString(), i?.[0]);
+    await this.getContext(D, { passContextAliasMatches: !0 }), this.consumeContext(D, (t) => {
+      t && (this.observeIsNewDocument(t.isNew), this.observeDocumentValues(t), this.observe(
+        f([t.unique, t.structure.contentTypeUniques]),
+        async ([e, s]) => {
+          await this.handleWorkspaceData(e?.toString(), s?.[0]);
         }
       ));
     }).passContextAliasMatches();
@@ -1481,10 +1558,10 @@ rt = async function() {
   }
 };
 ie = /* @__PURE__ */ new WeakMap();
-nt = function() {
-  this.consumeContext(Et, (t) => {
+rt = function() {
+  this.consumeContext(St, (t) => {
     t && this.observe(
-      _([
+      f([
         t.contents,
         t.settings,
         t.layouts,
@@ -1493,26 +1570,26 @@ nt = function() {
       ]),
       async ([
         e,
-        i,
         s,
-        r,
-        o
+        i,
+        n,
+        r
       ]) => {
-        this._blockContext.blockEditorAlias = o ?? "", this.blockSingleValue = {
-          contentData: e?.filter((n) => n.key === this._blockContext.contentUdi) ?? [],
-          settingsData: i?.filter((n) => n.key === this._blockContext.settingsUdi) ?? [],
-          expose: r?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? [],
+        this._blockContext.blockEditorAlias = r ?? "", this.blockSingleValue = {
+          contentData: e?.filter((o) => o.key === this._blockContext.contentUdi) ?? [],
+          settingsData: s?.filter((o) => o.key === this._blockContext.settingsUdi) ?? [],
+          expose: n?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? [],
           layout: {
-            "Umbraco.SingleBlock": s?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? []
+            "Umbraco.SingleBlock": i?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? []
           }
         }, this._blockContext.blockIndex = e?.indexOf(this.blockSingleValue.contentData[0]), !this._htmlMarkup && !this._isLoading && this.renderBlockPreview();
       }
     );
   });
 };
-V.styles = [
+O.styles = [
   ...p.styles,
-  ae`
+  ce`
             :host {
                 display: block;
                 height: 100%;
@@ -1523,26 +1600,26 @@ V.styles = [
             }
         `
 ];
-me([
-  N()
-], V.prototype, "_blockSingleValue", 2);
-me([
-  C({ attribute: !1 })
-], V.prototype, "blockSingleValue", 1);
-V = me([
-  ce(li)
-], V);
-var ui = Object.defineProperty, hi = Object.getOwnPropertyDescriptor, ot = (t) => {
+we([
+  L()
+], O.prototype, "_blockSingleValue", 2);
+we([
+  m({ attribute: !1 })
+], O.prototype, "blockSingleValue", 1);
+O = we([
+  le(ps)
+], O);
+var bs = Object.defineProperty, ys = Object.getOwnPropertyDescriptor, at = (t) => {
   throw TypeError(t);
-}, xe = (t, e, i, s) => {
-  for (var r = s > 1 ? void 0 : s ? hi(e, i) : e, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = (s ? n(e, i, r) : n(r)) || r);
-  return s && r && ui(e, i, r), r;
-}, Te = (t, e, i) => e.has(t) || ot("Cannot " + i), J = (t, e, i) => (Te(t, e, "read from private field"), e.get(t)), Y = (t, e, i) => e.has(t) ? ot("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, i), fe = (t, e, i, s) => (Te(t, e, "write to private field"), e.set(t, i), i), Ke = (t, e, i) => (Te(t, e, "access private method"), i), W, se, at, re, ne, ct;
-const di = "rich-text-preview";
-let G = class extends p {
+}, xe = (t, e, s, i) => {
+  for (var n = i > 1 ? void 0 : i ? ys(e, s) : e, r = t.length - 1, o; r >= 0; r--)
+    (o = t[r]) && (n = (i ? o(e, s, n) : o(n)) || n);
+  return i && n && bs(e, s, n), n;
+}, Te = (t, e, s) => e.has(t) || at("Cannot " + s), Y = (t, e, s) => (Te(t, e, "read from private field"), e.get(t)), Q = (t, e, s) => e.has(t) ? at("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, s), fe = (t, e, s, i) => (Te(t, e, "write to private field"), e.set(t, s), s), We = (t, e, s) => (Te(t, e, "access private method"), s), W, ne, ct, oe, re, lt;
+const ks = "rich-text-preview";
+let z = class extends p {
   constructor() {
-    super(), Y(this, se), Y(this, W), this._blockContext = {
+    super(), Q(this, ne), Q(this, W), this._blockContext = {
       unique: "",
       parentUnique: "",
       documentTypeUnique: "",
@@ -1559,7 +1636,7 @@ let G = class extends p {
       expose: [],
       contentData: [],
       settingsData: []
-    }, Y(this, re, !1), Y(this, ne, !1), fe(this, W, new ue(this));
+    }, Q(this, oe, !1), Q(this, re, !1), fe(this, W, new j(this));
   }
   set blockRteValue(t) {
     const e = t ? { ...t } : {};
@@ -1569,12 +1646,12 @@ let G = class extends p {
     return this._blockRteValue;
   }
   setupContextObservers() {
-    this.observePropertyDataset(), this.observeBlockValue(), Ke(this, se, at).call(this);
+    this.observePropertyDataset(), this.observeBlockValue(), We(this, ne, ct).call(this);
   }
   observeBlockValue() {
-    J(this, re) || (fe(this, re, !0), this.consumeContext(St, (t) => {
+    Y(this, oe) || (fe(this, oe, !0), this.consumeContext(Ut, (t) => {
       t != null && this.observe(
-        _([
+        f([
           t.contentKey,
           t.settingsKey,
           t.workspaceEditContentPath,
@@ -1583,23 +1660,24 @@ let G = class extends p {
         ]),
         async ([
           e,
-          i,
           s,
-          r,
-          o
+          i,
+          n,
+          r
         ]) => {
-          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = i ?? "", this._blockContext.workspaceEditContentPath = s ?? "", this._blockContext.contentElementTypeAlias = r ?? "", this._blockContext.contentElementTypeKey = o ?? "", !J(this, ne) && this._blockContext.contentUdi && (fe(this, ne, !0), await Ke(this, se, ct).call(this));
+          this._blockContext.contentUdi = e ?? "", this._blockContext.settingsUdi = s ?? "", this._blockContext.workspaceEditContentPath = i ?? "", this._blockContext.contentElementTypeAlias = n ?? "", this._blockContext.contentElementTypeKey = r ?? "", !Y(this, re) && this._blockContext.contentUdi && (fe(this, re, !0), await We(this, ne, lt).call(this));
         }
       );
     }));
   }
   async callPreviewApi() {
-    return await J(this, W).previewRichTextMarkup(
+    return await Y(this, W).previewRichTextMarkup(
       JSON.stringify(this.blockRteValue),
       {
         blockEditorAlias: this._blockContext.blockEditorAlias,
         nodeKey: this._blockContext.unique,
         parentKey: this._blockContext.parentUnique || void 0,
+        documentValuesKey: this._blockContext.documentValuesKey,
         contentElementAlias: this._blockContext.contentElementTypeAlias,
         documentTypeUnique: this._blockContext.documentTypeUnique,
         culture: this._blockContext.culture
@@ -1607,7 +1685,7 @@ let G = class extends p {
     );
   }
   async fetchStylesheets() {
-    const { data: t } = await J(this, W).getRteStylesheets({
+    const { data: t } = await Y(this, W).getRteStylesheets({
       documentTypeUnique: this._blockContext.documentTypeUnique,
       nodeKey: this._blockContext.unique
     });
@@ -1615,14 +1693,14 @@ let G = class extends p {
   }
 };
 W = /* @__PURE__ */ new WeakMap();
-se = /* @__PURE__ */ new WeakSet();
-at = function() {
+ne = /* @__PURE__ */ new WeakSet();
+ct = function() {
   try {
-    this.consumeContext(Pt, (t) => {
-      t && (this._workspaceContextResolved = !0, this.observeIsNewDocument(t.isNew), this.observe(
-        _([t.unique, t.contentTypeUnique]),
-        async ([e, i]) => {
-          await this.handleWorkspaceData(e?.toString(), i);
+    this.consumeContext(At, (t) => {
+      t && (this._workspaceContextResolved = !0, this.observeIsNewDocument(t.isNew), this.observeDocumentValues(t), this.observe(
+        f([t.unique, t.contentTypeUnique]),
+        async ([e, s]) => {
+          await this.handleWorkspaceData(e?.toString(), s);
         }
       ));
     }).passContextAliasMatches();
@@ -1630,12 +1708,12 @@ at = function() {
     this.observeBlockWorkspaceFallback();
   }
 };
+oe = /* @__PURE__ */ new WeakMap();
 re = /* @__PURE__ */ new WeakMap();
-ne = /* @__PURE__ */ new WeakMap();
-ct = function() {
-  this.consumeContext(Ut, (t) => {
+lt = function() {
+  this.consumeContext(Pt, (t) => {
     t != null && this.observe(
-      _([
+      f([
         t.contents,
         t.settings,
         t.layouts,
@@ -1644,17 +1722,17 @@ ct = function() {
       ]),
       async ([
         e,
-        i,
         s,
-        r,
-        o
+        i,
+        n,
+        r
       ]) => {
-        this._blockContext.blockEditorAlias = o ?? "", this.blockRteValue = {
-          contentData: e?.filter((n) => n.key === this._blockContext.contentUdi) ?? [],
-          settingsData: i?.filter((n) => n.key === this._blockContext.settingsUdi) ?? [],
-          expose: r?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? [],
+        this._blockContext.blockEditorAlias = r ?? "", this.blockRteValue = {
+          contentData: e?.filter((o) => o.key === this._blockContext.contentUdi) ?? [],
+          settingsData: s?.filter((o) => o.key === this._blockContext.settingsUdi) ?? [],
+          expose: n?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? [],
           layout: {
-            "Umbraco.RichText": s?.filter((n) => n.contentKey === this._blockContext.contentUdi) ?? []
+            "Umbraco.RichText": i?.filter((o) => o.contentKey === this._blockContext.contentUdi) ?? []
           }
         }, !this._htmlMarkup && !this._isLoading && this.renderBlockPreview();
       }
@@ -1662,18 +1740,18 @@ ct = function() {
   });
 };
 xe([
-  N()
-], G.prototype, "_blockRteValue", 2);
+  L()
+], z.prototype, "_blockRteValue", 2);
 xe([
-  C({ attribute: !1 })
-], G.prototype, "blockRteValue", 1);
-G = xe([
-  ce(di)
-], G);
-class pi {
+  m({ attribute: !1 })
+], z.prototype, "blockRteValue", 1);
+z = xe([
+  le(ks)
+], z);
+class fs {
   #e;
   #t = 0;
-  #i = [];
+  #s = [];
   constructor(e = 3) {
     this.#e = e;
   }
@@ -1683,18 +1761,18 @@ class pi {
    * Otherwise it waits until a slot is available.
    */
   async enqueue(e) {
-    this.#t >= this.#e && await new Promise((i) => {
-      this.#i.push(i);
+    this.#t >= this.#e && await new Promise((s) => {
+      this.#s.push(s);
     }), this.#t++;
     try {
       return await e();
     } finally {
-      this.#t--, this.#i.length > 0 && this.#i.shift()();
+      this.#t--, this.#s.length > 0 && this.#s.shift()();
     }
   }
 }
-class _e extends We {
-  #e = new pi(3);
+class _e extends Ge {
+  #e = new fs(3);
   #t = /* @__PURE__ */ new Map();
   /** Shared concurrency-limited queue for preview API requests. */
   get requestQueue() {
@@ -1704,45 +1782,56 @@ class _e extends We {
   // workspace directly (e.g. when nested inside another block, whose workspace
   // context shadows the document workspace under the shared 'UmbWorkspaceContext'
   // alias).
-  #i = new Oe("");
-  #s = new Oe("");
+  #s = new De("");
+  #i = new De("");
+  #n;
   constructor(e) {
     super(e);
+    const s = new j(this);
+    this.#n = new Ft(async (i) => (await s.storeDocumentValues(i)).data ?? void 0);
+  }
+  /**
+   * Stores the editor's unsaved document values on the server and returns the key the preview endpoints take.
+   * Previews that ask with the same values share one request. Resolves to undefined when nothing was stored,
+   * in which case the preview renders the saved values.
+   */
+  getDocumentValuesKey(e) {
+    return this.#n.getKey(e);
   }
   getUnique() {
-    return this.#i.getValue();
-  }
-  async setUnique(e) {
-    e !== "" && this.#i.setValue(e);
-  }
-  getDocumentTypeUnique() {
     return this.#s.getValue();
   }
-  async setDocumentTypeUnique(e) {
+  async setUnique(e) {
     e !== "" && this.#s.setValue(e);
   }
+  getDocumentTypeUnique() {
+    return this.#i.getValue();
+  }
+  async setDocumentTypeUnique(e) {
+    e !== "" && this.#i.setValue(e);
+  }
   getOrCreateStylesheet(e) {
-    const i = this.#t.get(e);
-    if (i) return i;
-    const s = fetch(e).then((r) => r.text()).then((r) => {
-      const o = new CSSStyleSheet();
-      return o.replaceSync(r), o;
+    const s = this.#t.get(e);
+    if (s) return s;
+    const i = fetch(e).then((n) => n.text()).then((n) => {
+      const r = new CSSStyleSheet();
+      return r.replaceSync(n), r;
     });
-    return this.#t.set(e, s), s;
+    return this.#t.set(e, i), i;
   }
 }
-const bi = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+const _s = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   BlockPreviewContext: _e,
   default: _e
-}, Symbol.toStringTag, { value: "Module" })), ki = [
+}, Symbol.toStringTag, { value: "Module" })), vs = [
   {
     type: "globalContext",
     alias: "BlockPreview.Context",
     name: "BlockPreview Context",
-    js: () => Promise.resolve().then(() => bi)
+    js: () => Promise.resolve().then(() => _s)
   }
-], yi = ki, fi = [
+], ms = vs, Cs = [
   {
     type: "localization",
     alias: "BlockPreview.Localization.En",
@@ -1752,79 +1841,80 @@ const bi = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     },
     js: () => import("./en-BNTuLdKT.js")
   }
-], _i = fi, Vi = async (t, e) => {
-  t.consumeContext(pt, async (i) => {
-    if (!i) return;
-    const s = i.getOpenApiConfiguration();
-    k.setConfig({
-      baseUrl: s?.base ?? "",
-      auth: s?.token ?? void 0,
-      credentials: s?.credentials ?? "same-origin"
-    }), k.interceptors.request.use(async (a, l) => {
-      const u = await s.token();
+], ws = Cs, Ms = async (t, e) => {
+  t.consumeContext(bt, async (s) => {
+    if (!s) return;
+    const i = s.getOpenApiConfiguration();
+    y.setConfig({
+      baseUrl: i?.base ?? "",
+      auth: i?.token ?? void 0,
+      credentials: i?.credentials ?? "same-origin"
+    }), y.interceptors.request.use(async (a, l) => {
+      const u = await i.token();
       return a.headers.set("Authorization", `Bearer ${u}`), a;
     });
-    const o = await new Yt(t).getSettings();
-    let n = [];
-    if (o) {
-      if (o.blockGrid.enabled) {
+    const r = await new ts(t).getSettings();
+    let o = [];
+    if (r) {
+      if (r.blockGrid.enabled) {
         let a = {
           type: "blockEditorCustomView",
           alias: "BlockPreview.GridCustomView",
           name: "BlockPreview Grid Custom View",
-          element: z,
+          element: G,
           forBlockEditor: "block-grid"
         };
-        o.blockGrid.contentTypes?.length !== 0 && (a.forContentTypeAlias = o.blockGrid.contentTypes), n.push(a);
+        r.blockGrid.contentTypes?.length !== 0 && (a.forContentTypeAlias = r.blockGrid.contentTypes), o.push(a);
       }
-      if (o.blockList.enabled) {
+      if (r.blockList.enabled) {
         let a = {
           type: "blockEditorCustomView",
           alias: "BlockPreview.ListCustomView",
           name: "BlockPreview List Custom View",
-          element: D,
+          element: V,
           forBlockEditor: "block-list"
         };
-        o.blockList.contentTypes?.length !== 0 && (a.forContentTypeAlias = o.blockList.contentTypes), n.push(a);
+        r.blockList.contentTypes?.length !== 0 && (a.forContentTypeAlias = r.blockList.contentTypes), o.push(a);
       }
-      if (o.singleBlock.enabled) {
+      if (r.singleBlock.enabled) {
         let a = {
           type: "blockEditorCustomView",
           alias: "BlockPreview.SingleBlockCustomView",
           name: "BlockPreview Single Block Custom View",
-          element: V,
+          element: O,
           forBlockEditor: "block-single"
         };
-        o.singleBlock.contentTypes?.length !== 0 && (a.forContentTypeAlias = o.singleBlock.contentTypes), n.push(a);
+        r.singleBlock.contentTypes?.length !== 0 && (a.forContentTypeAlias = r.singleBlock.contentTypes), o.push(a);
       }
-      if (o.richText.enabled) {
+      if (r.richText.enabled) {
         let a = {
           type: "blockEditorCustomView",
           alias: "BlockPreview.RichTextCustomView",
           name: "BlockPreview Rich Text Custom View",
-          element: G,
+          element: z,
           forBlockEditor: "block-rte"
         };
-        o.richText.contentTypes?.length !== 0 && (a.forContentTypeAlias = o.richText.contentTypes), n.push(a);
+        r.richText.contentTypes?.length !== 0 && (a.forContentTypeAlias = r.richText.contentTypes), o.push(a);
       }
     }
     e.registerMany([
-      ...n,
-      ...yi,
-      ..._i
+      ...o,
+      ...ms,
+      ...ws
     ]), t.provideContext(Fe, new _e(t));
   });
 };
 export {
-  z as BlockGridPreviewCustomView,
-  D as BlockListPreviewCustomView,
+  G as BlockGridPreviewCustomView,
+  V as BlockListPreviewCustomView,
   p as BlockPreviewBaseElement,
-  V as BlockSinglePreviewCustomView,
-  ue as PreviewDataSource,
-  G as RichTextPreviewCustomView,
-  Jt as SettingsDataSource,
-  Yt as SettingsRepository,
+  O as BlockSinglePreviewCustomView,
+  Qt as DOCUMENT_VALUES_RENDER_DELAY,
+  j as PreviewDataSource,
+  z as RichTextPreviewCustomView,
+  es as SettingsDataSource,
+  ts as SettingsRepository,
   Ne as isBlockActionNavigation,
-  Vi as onInit
+  Ms as onInit
 };
 //# sourceMappingURL=index.js.map

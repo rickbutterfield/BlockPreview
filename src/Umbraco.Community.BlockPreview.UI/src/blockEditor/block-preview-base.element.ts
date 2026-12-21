@@ -9,6 +9,12 @@ import type { Observable } from '@umbraco-cms/backoffice/external/rxjs';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UMB_PROPERTY_DATASET_CONTEXT } from '@umbraco-cms/backoffice/property';
 import { UmbApiError } from '@umbraco-cms/backoffice/resources';
+import type { UmbContentWorkspaceContext } from '@umbraco-cms/backoffice/content';
+import { observeMultiple } from '@umbraco-cms/backoffice/observable-api';
+import { buildDocumentValuesPayload, DocumentValuesSource } from './document-values';
+
+/** How long to wait after the last change to the document before previews render it again. */
+export const DOCUMENT_VALUES_RENDER_DELAY = 300;
 
 /** Umbraco elements that make up a block's action bar / resize affordances. A click
  *  whose composed path passes through one of these did not target the block body. */
@@ -59,6 +65,12 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
 
     /** Whether the document is still being created, and so does not exist on the server yet. */
     protected _isNewDocument: boolean = false;
+
+    /** The document's unsaved state, overlaid on the server so previews render what the editor sees. */
+    protected _documentValues?: DocumentValuesSource;
+
+    #documentValuesSnapshot?: string;
+    #documentValuesTimer?: ReturnType<typeof setTimeout>;
 
     @property({ attribute: false, hasChanged: (val: any, old: any) => JSON.stringify(val) !== JSON.stringify(old) })
     content?: UmbBlockDataType;
@@ -139,6 +151,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     override disconnectedCallback() {
         super.disconnectedCallback();
         this._isConnected = false;
+        clearTimeout(this.#documentValuesTimer);
         this.removeEventListener('click', this._handleAnchorNavGuard, { capture: true });
     }
 
@@ -252,6 +265,37 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     /**
+     * Observe the document's unsaved values and name. They are overlaid on the server, so a block view that reads
+     * the page (for example `Umbraco.AssignedContentItem`) sees what the editor sees rather than the saved values.
+     * A change re-renders the preview once the editor pauses, so typing does not send a request per keystroke.
+     */
+    protected observeDocumentValues(context: UmbContentWorkspaceContext | undefined) {
+        // Only a full content workspace exposes its values. Without them the preview renders the saved values.
+        if (!context?.values || !context.variants || !context.structure?.contentTypeUniques) return;
+        this.observe(
+            observeMultiple([context.values, context.variants, context.structure.contentTypeUniques]),
+            ([values, variants, contentTypeUniques]) => {
+                this._documentValues = {
+                    documentTypeKey: contentTypeUniques?.[0],
+                    values: values as DocumentValuesSource['values'],
+                    variants: variants as DocumentValuesSource['variants'],
+                };
+
+                const snapshot = JSON.stringify(buildDocumentValuesPayload(this._documentValues, this._blockContext.culture));
+                const previous = this.#documentValuesSnapshot;
+                this.#documentValuesSnapshot = snapshot;
+
+                // The first values arrive with the workspace, which renders the preview anyway.
+                if (previous === undefined || previous === snapshot || !this._workspaceContextResolved) return;
+
+                clearTimeout(this.#documentValuesTimer);
+                this.#documentValuesTimer = setTimeout(() => this.renderBlockPreview(), DOCUMENT_VALUES_RENDER_DELAY);
+            },
+            '_observeDocumentValues',
+        );
+    }
+
+    /**
      * Fallback workspace observation via UMB_BLOCK_WORKSPACE_CONTEXT.
      * Used when the primary workspace context is unavailable (e.g. nested block editing).
      */
@@ -328,6 +372,13 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         const requestId = ++this._requestId;
 
         try {
+            this._blockContext.documentValuesKey = this._documentValues
+                ? await this._blockPreviewContext!.getDocumentValuesKey(
+                    buildDocumentValuesPayload(this._documentValues, this._blockContext.culture))
+                : undefined;
+
+            if (this._requestId !== requestId) return;
+
             const { data, error } = await this._blockPreviewContext!.requestQueue.enqueue(() =>
                 this.callPreviewApi()
             );

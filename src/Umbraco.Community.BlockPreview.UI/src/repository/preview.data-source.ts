@@ -8,6 +8,7 @@ export interface BlockPreviewQuery {
     blockEditorAlias: string;
     nodeKey: string;
     parentKey?: string;
+    documentValuesKey?: string;
     contentElementAlias: string;
     documentTypeUnique: string;
     contentUdi: string;
@@ -20,6 +21,7 @@ export interface RtePreviewQuery {
     blockEditorAlias: string;
     nodeKey: string;
     parentKey?: string;
+    documentValuesKey?: string;
     contentElementAlias: string;
     documentTypeUnique: string;
     culture: string;
@@ -39,6 +41,7 @@ export interface IPreviewDataSource {
     getListStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
     getSingleBlockStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
     getRteStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
+    storeDocumentValues(body: string): Promise<UmbDataSourceResponse<string>>;
 }
 
 export class PreviewDataSource implements IPreviewDataSource {
@@ -78,5 +81,9 @@ export class PreviewDataSource implements IPreviewDataSource {
 
     async getRteStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>> {
         return await tryExecute(this.#host, BlockPreviewService.getRteStylesheets({ query }));
+    }
+
+    async storeDocumentValues(body: string): Promise<UmbDataSourceResponse<string>> {
+        return await tryExecute(this.#host, BlockPreviewService.storeDocumentValues({ body }));
     }
 }

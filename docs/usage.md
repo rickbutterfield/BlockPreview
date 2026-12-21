@@ -99,7 +99,7 @@ When rendering a preview, BlockPreview invokes your ViewComponent with the block
 
 - A single parameter that accepts the block item, e.g. `InvokeAsync(BlockGridItem item)`
 - Parameters named after the block item's properties, e.g. `InvokeAsync(IPublishedElement content, IPublishedElement? settings)`. With more than one parameter, a name that matches a property of the block item always takes that property's value, whatever the parameter's type, so a parameter called `content`, `settings` or `areas` must be able to accept it.
-- Parameters that accept the block item and/or the current page, e.g. `InvokeAsync(BlockGridItem model, IPublishedContent? currentPage)`. Any other parameter whose type accepts the block item or an `IPublishedContent` is filled in the same way, whatever its name; that includes `IPublishedElement`, which gets the page, not the block's content. The current page is the content the preview is shown for; if that document isn't saved yet, it is another document of the same document type (the first one in the content tree, published or not), or its parent when there is none. A parameter typed `object` is never filled this way, and any parameter that isn't filled keeps its default value.
+- Parameters that accept the block item and/or the current page, e.g. `InvokeAsync(BlockGridItem model, IPublishedContent? currentPage)`. Any other parameter whose type accepts the block item or an `IPublishedContent` is filled in the same way, whatever its name; that includes `IPublishedElement`, which gets the page, not the block's content. The current page is the content the preview is shown for; if that document isn't saved yet, it is another document of the same document type (the first one in the content tree, published or not), or its parent when there is none. The values the editor hasn't saved yet stand in for the saved ones, see [Unsaved changes](#unsaved-changes). A parameter typed `object` is never filled this way, and any parameter that isn't filled keeps its default value.
 
 If your front-end passes extra arguments, such as `new { model = item, currentPage = Model }`, make sure they follow one of these patterns so the back office preview gets the same values.
 
@@ -133,3 +133,20 @@ The parent usually has a different document type. A view that casts `Umbraco.Ass
 ```
 
 Once the document is saved, `Umbraco.AssignedContentItem` is the document itself.
+
+## Unsaved changes
+Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved: the values are kept in memory on the server for the current backoffice user for 20 minutes, and are only read by the previews.
+
+The unsaved values apply to the page and to the content that owns the block data, when it has the document's own type:
+
+- On a saved document, `Umbraco.AssignedContentItem` is the document with its unsaved values and name.
+- On a new document, `Umbraco.AssignedContentItem` is still its parent, as above. The other document of the same type that owns the block data gets the new document's values, so a preview never shows another page's values.
+
+A few values keep their saved state:
+
+- Block Grid, Block List, Single Block and Rich Text properties, since they hold blocks. The block being previewed always uses its unsaved value, and this way editing one block doesn't re-render every other block on the page.
+- Values for segments other than the default one.
+
+A file that was just added to an upload field or image cropper may not show until the document is saved, because the preview never moves it into media storage.
+
+The values are kept in the memory of the server that received them. In a load-balanced backoffice, a preview that reaches another server renders the saved values.

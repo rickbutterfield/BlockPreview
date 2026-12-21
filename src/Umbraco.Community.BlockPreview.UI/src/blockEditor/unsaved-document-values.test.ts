@@ -1,0 +1,165 @@
+import { expect, fixture, defineCE } from '@open-wc/testing';
+import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
+import { UmbStringState, UmbArrayState, UmbBasicState } from '@umbraco-cms/backoffice/observable-api';
+import { UMB_CONTENT_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/content';
+import { UMB_BLOCK_LIST_ENTRY_CONTEXT, UMB_BLOCK_LIST_MANAGER_CONTEXT } from '@umbraco-cms/backoffice/block-list';
+import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
+import { BlockPreviewService } from '../api';
+import { BlockListPreviewCustomView } from './block-list-preview.custom-view.element';
+import { DocumentValuesPayload, DocumentValuesSync } from './document-values';
+import { DOCUMENT_VALUES_RENDER_DELAY } from './block-preview-base.element';
+
+/**
+ * Previews render with the editor's unsaved document values, which the server overlays on the
+ * content (issue #370). The values are stored once per change and each preview sends their key.
+ * A change to the document renders the preview again once the editor pauses, but a change to a
+ * block editor property does not, or editing one block would re-render every block on the page.
+ */
+
+const DOC_KEY = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const DOC_TYPE_KEY = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+const CONTENT_KEY = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const ELEMENT_TYPE_KEY = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+
+type Value = { alias: string; culture: string | null; segment: string | null; editorAlias: string; value: unknown };
+
+class TestHostElement extends UmbLitElement {}
+const testHostTag = defineCE(TestHostElement);
+const previewTag = defineCE(class extends BlockListPreviewCustomView {});
+
+function createBlockPreviewContextFake(host: HTMLElement, stored: DocumentValuesPayload[]) {
+    const sync = new DocumentValuesSync(async (body) => {
+        stored.push(JSON.parse(body));
+        return `key-${stored.length}`;
+    });
+    return {
+        getUnique: () => '',
+        setUnique: (_u: string) => {},
+        getDocumentTypeUnique: () => '',
+        setDocumentTypeUnique: (_d: string) => {},
+        requestQueue: { enqueue: <T>(fn: () => Promise<T>) => fn() },
+        getOrCreateStylesheet: (_href: string) => Promise.resolve(new CSSStyleSheet()),
+        getDocumentValuesKey: (payload: DocumentValuesPayload | undefined) => sync.getKey(payload),
+        getHostElement: () => host,
+    };
+}
+
+function createContentWorkspaceFake(host: HTMLElement, values: UmbArrayState<Value>) {
+    return {
+        IS_CONTENT_WORKSPACE_CONTEXT: true,
+        getEntityType: () => 'document',
+        unique: new UmbStringState(DOC_KEY).asObservable(),
+        isNew: new UmbBasicState<boolean | undefined>(true).asObservable(),
+        values: values.asObservable(),
+        variants: new UmbArrayState([{ culture: null, segment: null, name: 'Unsaved page' }], (x: { culture: string | null }) => x.culture).asObservable(),
+        structure: {
+            contentTypeUniques: new UmbArrayState<string>([DOC_TYPE_KEY], (x) => x).asObservable(),
+        },
+        getHostElement: () => host,
+    };
+}
+
+function createListEntryFake(host: HTMLElement) {
+    return {
+        contentKey: new UmbStringState(CONTENT_KEY).asObservable(),
+        settingsKey: new UmbBasicState<string | undefined>(undefined).asObservable(),
+        workspaceEditContentPath: new UmbStringState('/edit/path').asObservable(),
+        contentElementTypeAlias: new UmbStringState('myElement').asObservable(),
+        contentElementTypeKey: new UmbStringState(ELEMENT_TYPE_KEY).asObservable(),
+        getHostElement: () => host,
+    };
+}
+
+function createListManagerFake(host: HTMLElement) {
+    return {
+        contents: new UmbArrayState([{ key: CONTENT_KEY, contentTypeKey: ELEMENT_TYPE_KEY }], (x: { key: string }) => x.key).asObservable(),
+        settings: new UmbArrayState<{ key: string }>([], (x) => x.key).asObservable(),
+        layouts: new UmbArrayState([{ contentKey: CONTENT_KEY }], (x: { contentKey: string }) => x.contentKey).asObservable(),
+        exposes: new UmbArrayState<{ contentKey: string }>([], (x) => x.contentKey).asObservable(),
+        propertyAlias: new UmbStringState('myBlockList').asObservable(),
+        getHostElement: () => host,
+    };
+}
+
+async function waitForCondition(fn: () => boolean, timeout = 2000, interval = 20): Promise<boolean> {
+    const start = performance.now();
+    while (performance.now() - start < timeout) {
+        if (fn()) return true;
+        await new Promise((r) => setTimeout(r, interval));
+    }
+    return fn();
+}
+
+describe('block list preview with unsaved document values', () => {
+    let root: TestHostElement;
+    let previewQueries: { documentValuesKey?: string }[];
+    let stored: DocumentValuesPayload[];
+    const originalPreviewListBlock = BlockPreviewService.previewListBlock;
+    const originalGetListStylesheets = BlockPreviewService.getListStylesheets;
+
+    const title = (text: string): Value => ({ alias: 'title', culture: null, segment: null, editorAlias: 'Umbraco.TextBox', value: text });
+    const blocks = (count: number): Value => ({ alias: 'myBlockList', culture: null, segment: null, editorAlias: 'Umbraco.BlockList', value: { count } });
+
+    beforeEach(() => {
+        previewQueries = [];
+        stored = [];
+        BlockPreviewService.previewListBlock = ((options: { query: { documentValuesKey?: string } }) => {
+            previewQueries.push(options.query);
+            return Promise.resolve({ data: '<div>preview</div>' });
+        }) as never;
+        BlockPreviewService.getListStylesheets = (() => Promise.resolve({ data: [] })) as never;
+    });
+
+    afterEach(() => {
+        root?.remove();
+        BlockPreviewService.previewListBlock = originalPreviewListBlock;
+        BlockPreviewService.getListStylesheets = originalGetListStylesheets;
+    });
+
+    async function mount(values: UmbArrayState<Value>) {
+        root = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
+        root.provideContext(BLOCK_PREVIEW_CONTEXT, createBlockPreviewContextFake(root, stored) as never);
+        root.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(root, values) as never);
+        root.provideContext(UMB_BLOCK_LIST_ENTRY_CONTEXT, createListEntryFake(root) as never);
+        root.provideContext(UMB_BLOCK_LIST_MANAGER_CONTEXT, createListManagerFake(root) as never);
+        root.appendChild(document.createElement(previewTag));
+    }
+
+    it('sends the key of the stored values with the preview request', async () => {
+        await mount(new UmbArrayState<Value>([title('Draft title'), blocks(1)], (x) => x.alias));
+
+        expect(await waitForCondition(() => previewQueries.length > 0)).to.be.true;
+        expect(previewQueries[0].documentValuesKey).to.equal('key-1');
+        expect(stored[0].documentTypeKey).to.equal(DOC_TYPE_KEY);
+        expect(stored[0].names).to.deep.equal([{ culture: null, name: 'Unsaved page' }]);
+        expect(stored[0].values.map((value) => value.alias)).to.deep.equal(['title']);
+    });
+
+    it('renders again with new values once the editor pauses', async () => {
+        const values = new UmbArrayState<Value>([title('One'), blocks(1)], (x) => x.alias);
+        await mount(values);
+        await waitForCondition(() => previewQueries.length > 0);
+
+        values.setValue([title('Two'), blocks(1)]);
+        values.setValue([title('Three'), blocks(1)]);
+
+        const reRendered = await waitForCondition(() => previewQueries.length > 1, DOCUMENT_VALUES_RENDER_DELAY + 1000);
+
+        expect(reRendered).to.be.true;
+        expect(previewQueries).to.have.length(2);
+        expect(previewQueries[1].documentValuesKey).to.equal('key-2');
+        expect(stored[1].values[0].value).to.equal('Three');
+    });
+
+    it('does not render again when only a block editor value changes', async () => {
+        const values = new UmbArrayState<Value>([title('One'), blocks(1)], (x) => x.alias);
+        await mount(values);
+        await waitForCondition(() => previewQueries.length > 0);
+
+        values.setValue([title('One'), blocks(2)]);
+
+        const reRendered = await waitForCondition(() => previewQueries.length > 1, DOCUMENT_VALUES_RENDER_DELAY + 300);
+
+        expect(reRendered, `expected a single preview request, got ${previewQueries.length}`).to.be.false;
+    });
+});

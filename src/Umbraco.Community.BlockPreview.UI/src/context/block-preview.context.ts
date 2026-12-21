@@ -2,6 +2,8 @@ import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbStringState } from "@umbraco-cms/backoffice/observable-api";
 import { BlockPreviewRequestQueue } from "./block-preview-request-queue";
+import { PreviewDataSource } from "../repository";
+import { DocumentValuesPayload, DocumentValuesSync } from "../blockEditor/document-values";
 
 export class BlockPreviewContext extends UmbControllerBase {
 
@@ -20,8 +22,21 @@ export class BlockPreviewContext extends UmbControllerBase {
     #unique = new UmbStringState('');
     #documentTypeUnique = new UmbStringState('');
 
+    #documentValuesSync: DocumentValuesSync;
+
     constructor(host: UmbControllerHost) {
         super(host);
+        const dataSource = new PreviewDataSource(this);
+        this.#documentValuesSync = new DocumentValuesSync(async (body) => (await dataSource.storeDocumentValues(body)).data ?? undefined);
+    }
+
+    /**
+     * Stores the editor's unsaved document values on the server and returns the key the preview endpoints take.
+     * Previews that ask with the same values share one request. Resolves to undefined when nothing was stored,
+     * in which case the preview renders the saved values.
+     */
+    getDocumentValuesKey(payload: DocumentValuesPayload | undefined): Promise<string | undefined> {
+        return this.#documentValuesSync.getKey(payload);
     }
 
     getUnique(): string {

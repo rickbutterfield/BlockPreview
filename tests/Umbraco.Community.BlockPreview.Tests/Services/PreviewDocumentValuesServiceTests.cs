@@ -1,0 +1,144 @@
+using Moq;
+using NUnit.Framework;
+using Umbraco.Cms.Core.Cache;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
+using Umbraco.Cms.Core.Serialization;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Community.BlockPreview.Interfaces;
+using Umbraco.Community.BlockPreview.Models;
+using Umbraco.Community.BlockPreview.Services;
+
+namespace Umbraco.Community.BlockPreview.Tests.Services;
+
+[TestFixture]
+public class PreviewDocumentValuesServiceTests
+{
+    private static readonly Guid DocumentTypeKey = Guid.NewGuid();
+    private static readonly Guid UserKey = Guid.NewGuid();
+
+    private Mock<IJsonSerializer> _jsonSerializer = null!;
+    private Mock<IContentTypeService> _contentTypeService = null!;
+    private PreviewDocumentValuesService _service = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _jsonSerializer = new Mock<IJsonSerializer>();
+        _contentTypeService = new Mock<IContentTypeService>();
+
+        var appCaches = new AppCaches(
+            new ObjectCacheAppCache(),
+            Mock.Of<IRequestCache>(),
+            new IsolatedCaches(_ => Mock.Of<IAppPolicyCache>()));
+
+        _service = new PreviewDocumentValuesService(
+            appCaches,
+            _jsonSerializer.Object,
+            _contentTypeService.Object,
+            Mock.Of<IBlockDataConverter>(),
+            Mock.Of<IPublishedValueFallback>(),
+            Mock.Of<IPublishedModelFactory>(),
+            Mock.Of<IVariationContextAccessor>(),
+            Mock.Of<ICacheManager>());
+    }
+
+    private void Deserializes(string json, PreviewDocumentValues? values)
+        => _jsonSerializer.Setup(x => x.Deserialize<PreviewDocumentValues>(json)).Returns(values);
+
+    [Test]
+    public void Store_ThenGet_ReturnsTheValuesToTheSameUserOnly()
+    {
+        var values = new PreviewDocumentValues { DocumentTypeKey = DocumentTypeKey };
+        Deserializes("{}", values);
+
+        Guid? key = _service.Store(UserKey, "{}");
+
+        Assert.That(key, Is.Not.Null);
+        Assert.That(_service.Get(UserKey, key!.Value), Is.SameAs(values));
+        Assert.That(_service.Get(Guid.NewGuid(), key.Value), Is.Null);
+        Assert.That(_service.Get(UserKey, Guid.NewGuid()), Is.Null);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Store_WithoutJson_StoresNothing(string? json)
+    {
+        Assert.That(_service.Store(UserKey, json), Is.Null);
+    }
+
+    [Test]
+    public void Store_WithoutADocumentType_StoresNothing()
+    {
+        Deserializes("{}", new PreviewDocumentValues());
+
+        Assert.That(_service.Store(UserKey, "{}"), Is.Null);
+    }
+
+    [Test]
+    public void Apply_ToContentOfAnotherType_ReturnsTheContentUnchanged()
+    {
+        var contentType = Mock.Of<IPublishedContentType>(x => x.Key == Guid.NewGuid());
+        var content = Mock.Of<IPublishedContent>(x => x.ContentType == contentType);
+
+        IPublishedContent result = _service.Apply(content, new PreviewDocumentValues { DocumentTypeKey = DocumentTypeKey }, "en-US");
+
+        Assert.That(result, Is.SameAs(content));
+        _contentTypeService.Verify(x => x.Get(It.IsAny<Guid>()), Times.Never);
+    }
+
+    private static PreviewDocumentPropertyValue Value(string alias, string? culture, string? segment = null)
+        => new() { Alias = alias, Culture = culture, Segment = segment, Value = $"{alias}:{culture}:{segment}" };
+
+    [Test]
+    public void SelectValues_PicksTheCultureForVariantPropertiesAndTheInvariantValueOtherwise()
+    {
+        var values = new[]
+        {
+            Value("title", "en-US"),
+            Value("title", "da-DK"),
+            Value("title", "en-US", "vip"),
+            Value("theme", null),
+            Value("theme", "en-US"),
+            Value("removed", null),
+        };
+
+        bool? VariesByCulture(string alias) => alias switch
+        {
+            "title" => true,
+            "theme" => false,
+            _ => null,
+        };
+
+        IReadOnlyList<PreviewDocumentPropertyValue> selected = PreviewDocumentValuesService.SelectValues(values, VariesByCulture, "en-us");
+
+        Assert.That(selected.Select(x => x.Value), Is.EquivalentTo(new[] { "title:en-US:", "theme::" }));
+    }
+
+    [Test]
+    public void SelectValues_WithoutACulture_SkipsVariantProperties()
+    {
+        IReadOnlyList<PreviewDocumentPropertyValue> selected = PreviewDocumentValuesService.SelectValues(
+            [Value("title", "en-US")],
+            _ => true,
+            culture: null);
+
+        Assert.That(selected, Is.Empty);
+    }
+
+    [Test]
+    public void SelectName_PicksTheNameForTheCulture()
+    {
+        var names = new[]
+        {
+            new PreviewDocumentVariantName { Culture = "en-US", Name = "Hello" },
+            new PreviewDocumentVariantName { Culture = "da-DK", Name = "Hej" },
+            new PreviewDocumentVariantName { Culture = null, Name = "Invariant" },
+        };
+
+        Assert.That(PreviewDocumentValuesService.SelectName(names, "da-dk", variesByCulture: true), Is.EqualTo("Hej"));
+        Assert.That(PreviewDocumentValuesService.SelectName(names, "da-DK", variesByCulture: false), Is.EqualTo("Invariant"));
+        Assert.That(PreviewDocumentValuesService.SelectName(names, "fr-FR", variesByCulture: true), Is.Null);
+    }
+}

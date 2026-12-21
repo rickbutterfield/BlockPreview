@@ -13,6 +13,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Infrastructure.HybridCache;
@@ -20,6 +21,7 @@ using Umbraco.Cms.Infrastructure.Scoping;
 using Umbraco.Community.BlockPreview.Enums;
 using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
+using Umbraco.Community.BlockPreview.Models;
 using Umbraco.Community.BlockPreview.Services;
 using Umbraco.Extensions;
 
@@ -138,6 +140,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
         /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/grid")]
         [MapToApiVersion("1.0")]
@@ -152,7 +155,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
             [FromQuery] int? blockIndex = 0,
-            [FromQuery] Guid? parentKey = null)
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -163,6 +167,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -218,6 +224,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
         /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/list")]
         [MapToApiVersion("1.0")]
@@ -232,7 +239,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
             [FromQuery] int? blockIndex = 0,
-            [FromQuery] Guid? parentKey = null)
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -243,6 +251,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -295,6 +305,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="culture">The current culture</param>
         /// <param name="documentTypeUnique">The <see cref="Guid"/> that represents the Umbraco node</param>
         /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/rte")]
         [MapToApiVersion("1.0")]
@@ -306,7 +317,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] string contentElementAlias = "",
             [FromQuery] string culture = "",
             [FromQuery] Guid documentTypeUnique = default,
-            [FromQuery] Guid? parentKey = null)
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -317,6 +329,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -369,6 +383,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
         /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/single")]
         [MapToApiVersion("1.0")]
@@ -383,7 +398,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
             [FromQuery] int? blockIndex = 0,
-            [FromQuery] Guid? parentKey = null)
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -394,6 +410,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
                     (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -435,6 +453,39 @@ namespace Umbraco.Community.BlockPreview.Controllers
             string? settingsUdi,
             int? blockIndex)
             => PreviewSingleBlock(blockData, nodeKey, blockEditorAlias, contentElementAlias, culture, documentTypeUnique, contentUdi, settingsUdi, blockIndex, parentKey: null);
+
+        /// <summary>
+        /// Stores the editor's unsaved document values for the previews to render with.
+        /// </summary>
+        /// <param name="documentValues">The document type key, names and property values the editor holds, as JSON.</param>
+        /// <returns>The key the preview endpoints take as <c>documentValuesKey</c>, or an empty string when nothing was stored.</returns>
+        /// <remarks>
+        /// The values are kept in memory for a short while, for the current backoffice user only, and are never saved.
+        /// </remarks>
+        [HttpPost("preview/document-values")]
+        [MapToApiVersion("1.0")]
+        [ProducesResponseType(typeof(string), 200)]
+        public IActionResult StoreDocumentValues([FromBody] string documentValues)
+        {
+            Guid? userKey = GetCurrentUserKey();
+            if (userKey == null)
+                return Ok(string.Empty);
+
+            try
+            {
+                Guid? key = HttpContext.RequestServices
+                    .GetRequiredService<PreviewDocumentValuesService>()
+                    .Store(userKey.Value, documentValues);
+
+                return Ok(key?.ToString() ?? string.Empty);
+            }
+            catch (Exception ex)
+            {
+                // The previews still render without the unsaved values, so never fail the editor over them.
+                _logger.LogWarning(ex, "BlockPreview: Could not read the unsaved document values");
+                return Ok(string.Empty);
+            }
+        }
 
         /// <summary>
         /// Retrieves the stylesheet paths for a single block preview.
@@ -715,6 +766,32 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 requestBuilder.SetPublishedContent(content);
 
             context.PublishedRequest = requestBuilder.Build();
+        }
+
+        private Guid? GetCurrentUserKey()
+            => HttpContext.RequestServices.GetService<IBackOfficeSecurityAccessor>()?.BackOfficeSecurity?.CurrentUser?.Key;
+
+        /// <summary>
+        /// Swaps the editor's unsaved values into the content that has the document's own type.
+        /// </summary>
+        private PreviewContent ApplyDocumentValues(IPublishedContent? page, IPublishedContent? content, Guid? documentValuesKey, string? culture)
+        {
+            if (documentValuesKey is not Guid key || key == Guid.Empty || GetCurrentUserKey() is not Guid userKey)
+                return new PreviewContent(page, content);
+
+            var service = HttpContext.RequestServices.GetRequiredService<PreviewDocumentValuesService>();
+            PreviewDocumentValues? values = service.Get(userKey, key);
+            if (values == null)
+                return new PreviewContent(page, content);
+
+            // For a saved document the page and the content are the same node, so they share one overlay. For a
+            // new document the page is its parent, which has another type and is left as it is.
+            IPublishedContent? overlaidContent = content == null ? null : service.Apply(content, values, culture);
+            IPublishedContent? overlaidPage = ReferenceEquals(page, content) ? overlaidContent
+                : page == null ? null
+                : service.Apply(page, values, culture);
+
+            return new PreviewContent(overlaidPage, overlaidContent);
         }
 
         private IPublishedContent? GetPublishedContent(Guid? nodeKey = default, Guid? documentTypeUnique = default)

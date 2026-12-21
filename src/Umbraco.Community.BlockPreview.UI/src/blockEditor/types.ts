@@ -7,6 +7,8 @@ import {
 export interface BlockContext {
   unique: string;
   parentUnique: string;
+  /** Key of the editor's unsaved document values on the server, set just before each preview request. */
+  documentValuesKey?: string;
   documentTypeUnique: string;
   contentUdi: string;
   settingsUdi: string;
