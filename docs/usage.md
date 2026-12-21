@@ -123,7 +123,7 @@ For example:
 ## JavaScript in previews
 Preview HTML is inserted into the back office as markup, so `<script>` tags inside your block views don't run there, and components that start up on page load (carousels, sliders, tabs, maps) never initialise. Each preview also lives inside a shadow root, so `document.querySelector` can't see it.
 
-To fix this, BlockPreview fires a `blockpreview:rendered` DOM event after every preview render, including each re-render when an editor changes the block. It bubbles and crosses shadow boundaries, so you can listen for it on `document`. `event.detail` contains:
+To fix this, BlockPreview fires a `blockpreview:rendered` DOM event whenever a preview's HTML is put on the page, including each time an editor's change produces different markup. It bubbles and crosses shadow boundaries, so you can listen for it on `document`. `event.detail` contains:
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -133,7 +133,7 @@ To fix this, BlockPreview fires a `blockpreview:rendered` DOM event after every 
 | `blockEditorAlias` | `string` | Alias of the block editor property. |
 | `documentKey` | `string` | Key of the document being edited. |
 
-Each render replaces the preview's markup, so initialise against the new elements every time the event fires.
+Re-renders are patched into the existing preview rather than replacing it, so the same elements are often kept. Their attributes and children are reset to match the new HTML from the server, though, which undoes anything your script added to them (extra classes, cloned slides, wrapper elements). Set components up again every time the event fires, and if your library keeps an instance per element, destroy the old one first, as the example below does.
 
 Load your script into the back office with a `backofficeEntryPoint` extension, for example in `App_Plugins/MySite/umbraco-package.json`:
 
@@ -154,14 +154,19 @@ Load your script into the back office with a `backofficeEntryPoint` extension, f
 And in `App_Plugins/MySite/block-preview-scripts.js`:
 
 ```js
+const carousels = new WeakMap();
+
 export const onInit = () => {
   document.addEventListener('blockpreview:rendered', (event) => {
     const { root, contentElementTypeAlias } = event.detail;
     if (contentElementTypeAlias !== 'carouselBlock') return;
 
-    root.querySelectorAll('[data-carousel]').forEach((element) => initCarousel(element));
+    root.querySelectorAll('[data-carousel]').forEach((element) => {
+      carousels.get(element)?.destroy();
+      carousels.set(element, initCarousel(element));
+    });
   });
 };
 ```
 
-Here `initCarousel` stands for whatever your front end already calls to start the component. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.
+Here `initCarousel` stands for whatever your front end already calls to start the component, returning an object with a `destroy()` method. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.

@@ -2,12 +2,14 @@ import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
 import { dispatchBlockPreviewRendered } from './preview-rendered-event';
-import { css, html, ifDefined, nothing, property, PropertyValueMap, state, unsafeHTML } from '@umbraco-cms/backoffice/external/lit';
+import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UMB_PROPERTY_DATASET_CONTEXT } from '@umbraco-cms/backoffice/property';
 import { UmbApiError } from '@umbraco-cms/backoffice/resources';
+import { morphPreviewMarkup } from './preview-morph';
+import { Debouncer, PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 
 /** Umbraco elements that make up a block's action bar / resize affordances. A click
  *  whose composed path passes through one of these did not target the block body. */
@@ -95,6 +97,17 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     /** Tracks pointerdown position on the <a> tag to distinguish clicks from drags. */
     private _pointerStartPos: { x: number; y: number } | null = null;
 
+    /** Coalesces bursts of content/settings changes (typing) into one preview request. */
+    #refreshDebouncer = new Debouncer();
+
+    /** The preview anchor. Lit renders it empty; its children are morphed in by hand. */
+    @query('a.block-preview-edit')
+    private _previewAnchor?: HTMLAnchorElement | null;
+
+    /** The anchor and markup last morphed, so a new anchor (or new markup) is patched once. */
+    #morphedAnchor?: Element;
+    #morphedMarkup?: string;
+
     /** Subclass provides a concrete block context object with block-type-specific fields. */
     protected abstract _blockContext: TContext;
 
@@ -134,6 +147,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     override disconnectedCallback() {
         super.disconnectedCallback();
         this._isConnected = false;
+        this.#refreshDebouncer.cancel();
         this.removeEventListener('click', this._handleAnchorNavGuard, { capture: true });
     }
 
@@ -150,9 +164,46 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
 
     protected override updated(_changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
         super.updated(_changedProperties);
+        this.#morphPreview();
         if (_changedProperties.has('content') || _changedProperties.has('settings')) {
-            this.renderBlockPreview();
+            if (this._htmlMarkup) {
+                // Already showing a preview: wait for the editor to pause before asking
+                // for a new one, rather than sending a request per keystroke.
+                this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => this.renderBlockPreview());
+            } else {
+                this.renderBlockPreview();
+            }
         }
+    }
+
+    /**
+     * Patches `_htmlMarkup` into the preview anchor instead of replacing it, so scroll,
+     * focus, script state and nested area previews survive a refresh. Runs after each
+     * Lit update; does nothing unless the anchor or the markup has changed.
+     */
+    #morphPreview() {
+        const anchor = this._previewAnchor;
+        if (!anchor) {
+            this.#morphedAnchor = undefined;
+            this.#morphedMarkup = undefined;
+            return;
+        }
+        if (anchor === this.#morphedAnchor && this._htmlMarkup === this.#morphedMarkup) {
+            return;
+        }
+        morphPreviewMarkup(anchor, this._htmlMarkup);
+        this.#morphedAnchor = anchor;
+        this.#morphedMarkup = this._htmlMarkup;
+
+        // Tell scripts in the page (carousels, sliders, …) that this preview's DOM
+        // changed, so they can initialise against it.
+        dispatchBlockPreviewRendered(this, {
+            root: anchor as HTMLElement,
+            contentKey: this.contentKey,
+            contentElementTypeAlias: this._blockContext.contentElementTypeAlias,
+            blockEditorAlias: this._blockContext.blockEditorAlias,
+            documentKey: this._blockContext.unique,
+        });
     }
 
     // region Shared context observers
@@ -304,7 +355,6 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (data != null) {
                 this._htmlMarkup = data;
                 this._isLoading = false;
-                await this.notifyRendered(requestId);
             }
             else if (error) {
                 this._error = UmbApiError.isUmbApiError(error) ? error.message : this.localize.term('blockPreview_renderError');
@@ -319,27 +369,6 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this._isLoading = false;
             console.error('Block preview error:', error);
         }
-    }
-
-    /**
-     * Waits for Lit to commit the new markup to the DOM, then fires
-     * `blockpreview:rendered` so scripts can (re)initialise components inside it.
-     * Skipped if a newer render has started or nothing was rendered.
-     */
-    protected async notifyRendered(requestId: number) {
-        await this.updateComplete;
-        if (this._requestId !== requestId || !this._isConnected) return;
-
-        const root = this.renderRoot.querySelector<HTMLElement>('a.block-preview-edit');
-        if (!root) return;
-
-        dispatchBlockPreviewRendered(this, {
-            root,
-            contentKey: this.contentKey,
-            contentElementTypeAlias: this._blockContext.contentElementTypeAlias,
-            blockEditorAlias: this._blockContext.blockEditorAlias,
-            documentKey: this._blockContext.unique,
-        });
     }
 
     /**
@@ -429,8 +458,12 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     // region Rendering
 
     override render() {
+        // The loader only stands in for a preview that has never rendered. On a refresh
+        // the current preview stays on screen until the new markup is morphed in, so the
+        // block doesn't collapse to a loading bar and back (shifting the page) each time.
+        // The anchor has no child bindings: #morphPreview() owns its children.
         return html`
-            ${this._isLoading
+            ${this._isLoading && !this._htmlMarkup
                 ? html`<div class="preview-alert preview-alert-info"><uui-loader></uui-loader> <umb-localize key="blockPreview_loading">Loading preview...</umb-localize></div>`
                 : this._error
                     ? html`<div class="preview-alert preview-alert-error" role="alert">${this._error}</div>`
@@ -442,7 +475,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                             aria-label=${this.localize.term('blockPreview_editBlock')}
                             class="block-preview-edit"
 							title=${ifDefined(this._blockContext.contentElementTypeAlias)}
-                        >${unsafeHTML(this._htmlMarkup)}</a>`
+                            aria-busy=${this._isLoading ? 'true' : 'false'}
+                        ></a>`
                         : nothing}
         `;
     }
