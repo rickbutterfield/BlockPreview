@@ -648,6 +648,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// </remarks>
         private async Task<bool> CanBrowseAsync(IPublishedContent content)
         {
+            // Resolved per request on purpose: taking it in the constructor would change the
+            // public constructor and need the obsolete-constructor pattern (see CLAUDE.md).
             var authorizationService = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
 
             AuthorizationResult result = await authorizationService.AuthorizeAsync(
