@@ -1,5 +1,6 @@
 ﻿using Asp.Versioning;
 using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -14,10 +16,12 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Infrastructure.HybridCache;
 using Umbraco.Cms.Infrastructure.Scoping;
+using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Community.BlockPreview.Enums;
 using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
@@ -164,7 +168,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
@@ -248,7 +256,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
@@ -326,7 +338,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
@@ -407,7 +423,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    (IPublishedContent? page, IPublishedContent? content) = GetPreviewContent(nodeKey, documentTypeUnique, parentKey);
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
@@ -499,7 +519,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -586,7 +610,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -613,7 +641,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -635,7 +667,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -662,7 +698,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -684,7 +724,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -711,7 +755,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -768,6 +816,28 @@ namespace Umbraco.Community.BlockPreview.Controllers
             context.PublishedRequest = requestBuilder.Build();
         }
 
+        /// <summary>
+        /// Checks that the current user may browse the content a preview renders with.
+        /// </summary>
+        /// <returns>The content to render with, or <c>null</c> when the user may not browse the page.</returns>
+        private Task<PreviewContent?> AuthorizePreviewContentAsync(PreviewContent preview)
+            => PreviewContentResolver.AuthorizeAsync(preview, CanBrowseAsync);
+
+        /// <summary>
+        /// Checks that the current user may browse a document, with the check Umbraco uses for its own document endpoints.
+        /// </summary>
+        private async Task<bool> CanBrowseAsync(IPublishedContent content)
+        {
+            var authorizationService = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
+
+            AuthorizationResult result = await authorizationService.AuthorizeAsync(
+                User,
+                ContentPermissionResource.WithKeys(ActionBrowse.ActionLetter, content.Key),
+                AuthorizationPolicies.ContentPermissionByResource);
+
+            return result.Succeeded;
+        }
+
         private Guid? GetCurrentUserKey()
             => HttpContext.RequestServices.GetService<IBackOfficeSecurityAccessor>()?.BackOfficeSecurity?.CurrentUser?.Key;
 
@@ -792,11 +862,6 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 : service.Apply(page, values, culture);
 
             return new PreviewContent(overlaidPage, overlaidContent);
-        }
-
-        private IPublishedContent? GetPublishedContent(Guid? nodeKey = default, Guid? documentTypeUnique = default)
-        {
-            return GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null).Content;
         }
 
         private PreviewContent GetPreviewContent(Guid? nodeKey, Guid? documentTypeUnique, Guid? parentKey)

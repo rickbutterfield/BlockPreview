@@ -63,3 +63,70 @@ public class PreviewContentResolverTests
         Assert.That(result.Content, Is.SameAs(_documentOfType));
     }
 }
+
+[TestFixture]
+public class PreviewContentResolverAuthorizeTests
+{
+    private readonly IPublishedContent _node = Mock.Of<IPublishedContent>();
+    private readonly IPublishedContent _parent = Mock.Of<IPublishedContent>();
+    private readonly IPublishedContent _documentOfType = Mock.Of<IPublishedContent>();
+
+    private static Func<IPublishedContent, Task<bool>> Browsable(params IPublishedContent[] allowed)
+        => content => Task.FromResult(allowed.Contains(content));
+
+    [Test]
+    public async Task Authorize_SavedNodeTheUserCanBrowse_KeepsIt()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(new PreviewContent(_node, _node), Browsable(_node));
+
+        Assert.That(result, Is.EqualTo(new PreviewContent(_node, _node)));
+    }
+
+    [Test]
+    public async Task Authorize_SavedNodeTheUserCannotBrowse_IsForbidden()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(new PreviewContent(_node, _node), Browsable());
+
+        Assert.That(result, Is.Null);
+    }
+
+    [Test]
+    public async Task Authorize_NewNodeUnderAParentTheUserCannotBrowse_IsForbidden()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(
+            new PreviewContent(_parent, _documentOfType),
+            Browsable(_documentOfType));
+
+        Assert.That(result, Is.Null);
+    }
+
+    [Test]
+    public async Task Authorize_NewNodeWhoseStandInTheUserCanBrowse_KeepsTheStandIn()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(
+            new PreviewContent(_parent, _documentOfType),
+            Browsable(_parent, _documentOfType));
+
+        Assert.That(result, Is.EqualTo(new PreviewContent(_parent, _documentOfType)));
+    }
+
+    [Test]
+    public async Task Authorize_NewNodeWhoseStandInTheUserCannotBrowse_LetsTheParentOwnTheBlockData()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(
+            new PreviewContent(_parent, _documentOfType),
+            Browsable(_parent));
+
+        Assert.That(result, Is.EqualTo(new PreviewContent(_parent, _parent)));
+    }
+
+    [Test]
+    public async Task Authorize_StandInWithoutAPageTheUserCannotBrowse_DropsIt()
+    {
+        PreviewContent? result = await PreviewContentResolver.AuthorizeAsync(
+            new PreviewContent(null, _documentOfType),
+            Browsable());
+
+        Assert.That(result, Is.EqualTo(new PreviewContent(null, null)));
+    }
+}

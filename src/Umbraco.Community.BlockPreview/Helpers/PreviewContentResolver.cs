@@ -39,5 +39,29 @@ namespace Umbraco.Community.BlockPreview.Helpers
             // of the node's own type exists yet.
             return new PreviewContent(parent, getDocumentOfType() ?? parent);
         }
+    
+        /// <summary>
+        /// Limits the content a preview renders with to what the current user may browse.
+        /// </summary>
+        /// <param name="preview">The resolved content.</param>
+        /// <param name="canBrowse">Whether the current user may browse a document.</param>
+        /// <returns>The content to render with, or <c>null</c> when the user may not browse the page.</returns>
+        /// <remarks>
+        /// The base controller only requires back office access. Without this check any back office user could render
+        /// a document's draft through a block view, including documents outside their start nodes. The page is the
+        /// node itself, or its parent while the node is new, so the user must be allowed to browse it. A new node also
+        /// borrows another document of its type to own the block data: when the user may not browse that one, the
+        /// parent owns the block data instead, as it does when no document of the type exists.
+        /// </remarks>
+        public static async Task<PreviewContent?> AuthorizeAsync(PreviewContent preview, Func<IPublishedContent, Task<bool>> canBrowse)
+        {
+            if (preview.Page != null && !await canBrowse(preview.Page))
+                return null;
+
+            if (preview.Content != null && !ReferenceEquals(preview.Content, preview.Page) && !await canBrowse(preview.Content))
+                return new PreviewContent(preview.Page, preview.Page);
+
+            return preview;
+        }
     }
 }
