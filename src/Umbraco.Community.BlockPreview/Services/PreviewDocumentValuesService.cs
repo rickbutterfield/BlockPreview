@@ -28,6 +28,18 @@ namespace Umbraco.Community.BlockPreview.Services
         /// </summary>
         internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(20);
 
+        /// <summary>
+        /// The most document values kept per user. Each store replaces the oldest beyond this, so a user editing
+        /// for a long time, or posting in a loop, holds a bounded amount of memory. It leaves room for a few
+        /// documents open in other tabs.
+        /// </summary>
+        internal const int MaxEntriesPerUser = 5;
+
+        /// <summary>
+        /// The largest request body the store endpoint accepts. Block editor values, the largest ones, are not sent.
+        /// </summary>
+        internal const long MaxRequestBytes = 2 * 1024 * 1024;
+
         private readonly IAppPolicyCache _runtimeCache;
         private readonly IJsonSerializer _jsonSerializer;
         private readonly IContentTypeService _contentTypeService;
@@ -73,16 +85,32 @@ namespace Umbraco.Community.BlockPreview.Services
                 return null;
 
             var key = Guid.NewGuid();
-            _runtimeCache.Insert(CacheKey(userKey, key), () => values, Lifetime, isSliding: true);
+            UserEntries entries = GetUserEntries(userKey);
+            lock (entries)
+            {
+                entries.Add(key, values);
+            }
+
             return key;
         }
 
         /// <summary>
         /// Reads back the document values a user's editor sent.
         /// </summary>
-        /// <returns>The values, or <c>null</c> when they expired, were stored on another server or belong to another user.</returns>
+        /// <returns>The values, or <c>null</c> when they expired, were replaced, were stored on another server or belong to another user.</returns>
         public PreviewDocumentValues? Get(Guid userKey, Guid key)
-            => _runtimeCache.Get(CacheKey(userKey, key)) as PreviewDocumentValues;
+        {
+            if (_runtimeCache.Get(CacheKey(userKey)) is not UserEntries entries)
+                return null;
+
+            lock (entries)
+            {
+                return entries.Get(key);
+            }
+        }
+
+        private UserEntries GetUserEntries(Guid userKey)
+            => _runtimeCache.GetCacheItem(CacheKey(userKey), () => new UserEntries(), Lifetime, isSliding: true)!;
 
         /// <summary>
         /// Overlays the editor's values on content of the same document type.
@@ -182,7 +210,25 @@ namespace Umbraco.Community.BlockPreview.Services
                 ?.Name;
         }
 
-        private static string CacheKey(Guid userKey, Guid key)
-            => string.Format(Constants.CacheKeys.DocumentValues, userKey, key);
+        private static string CacheKey(Guid userKey)
+            => string.Format(Constants.CacheKeys.DocumentValues, userKey);
+
+        /// <summary>
+        /// One user's most recent document values, oldest first. Callers lock it.
+        /// </summary>
+        private sealed class UserEntries
+        {
+            private readonly LinkedList<(Guid Key, PreviewDocumentValues Values)> _entries = new();
+
+            public void Add(Guid key, PreviewDocumentValues values)
+            {
+                _entries.AddLast((key, values));
+                while (_entries.Count > MaxEntriesPerUser)
+                    _entries.RemoveFirst();
+            }
+
+            public PreviewDocumentValues? Get(Guid key)
+                => _entries.FirstOrDefault(entry => entry.Key == key).Values;
+        }
     }
 }

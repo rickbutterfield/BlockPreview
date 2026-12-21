@@ -176,7 +176,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
-                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -264,7 +264,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
-                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -346,7 +346,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
-                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -431,7 +431,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
 
                     string? currentCulture = await GetCurrentCulture(culture, page ?? content);
 
-                    (page, content) = ApplyDocumentValues(page, content, documentValuesKey, currentCulture);
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
 
                     await SetupPublishedRequest(currentCulture, page);
 
@@ -484,6 +484,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// </remarks>
         [HttpPost("preview/document-values")]
         [MapToApiVersion("1.0")]
+        [RequestSizeLimit(PreviewDocumentValuesService.MaxRequestBytes)]
         [ProducesResponseType(typeof(string), 200)]
         public IActionResult StoreDocumentValues([FromBody] string documentValues)
         {
@@ -844,7 +845,7 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <summary>
         /// Swaps the editor's unsaved values into the content that has the document's own type.
         /// </summary>
-        private PreviewContent ApplyDocumentValues(IPublishedContent? page, IPublishedContent? content, Guid? documentValuesKey, string? culture)
+        private PreviewContent ApplyDocumentValues(IPublishedContent? page, IPublishedContent? content, Guid nodeKey, Guid? documentValuesKey, string? culture)
         {
             if (documentValuesKey is not Guid key || key == Guid.Empty || GetCurrentUserKey() is not Guid userKey)
                 return new PreviewContent(page, content);
@@ -854,11 +855,16 @@ namespace Umbraco.Community.BlockPreview.Controllers
             if (values == null)
                 return new PreviewContent(page, content);
 
-            // For a saved document the page and the content are the same node, so they share one overlay. For a
-            // new document the page is its parent, which has another type and is left as it is.
-            IPublishedContent? overlaidContent = content == null ? null : service.Apply(content, values, culture);
-            IPublishedContent? overlaidPage = ReferenceEquals(page, content) ? overlaidContent
-                : page == null ? null
+            // The values belong to the node. A saved node is both the page and the content, so they share one
+            // overlay. A new node's page is its parent, which is another document and is never overlaid, even when
+            // it has the same type. The stand-in that owns a new node's block data is overlaid, so it never shows
+            // another document's values.
+            bool contentIsNode = content != null && content.Key == nodeKey;
+            bool contentIsStandIn = content != null && !ReferenceEquals(content, page);
+            IPublishedContent? overlaidContent = contentIsNode || contentIsStandIn ? service.Apply(content!, values, culture) : content;
+
+            IPublishedContent? overlaidPage = page == null || page.Key != nodeKey ? page
+                : ReferenceEquals(page, content) ? overlaidContent
                 : service.Apply(page, values, culture);
 
             return new PreviewContent(overlaidPage, overlaidContent);

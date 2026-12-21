@@ -135,7 +135,7 @@ The parent usually has a different document type. A view that casts `Umbraco.Ass
 Once the document is saved, `Umbraco.AssignedContentItem` is the document itself.
 
 ## Unsaved changes
-Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved: the values are kept in memory on the server for the current backoffice user for 20 minutes, and are only read by the previews.
+Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved. The server keeps the last five sets of values for each backoffice user in memory for 20 minutes, and only that user's previews read them.
 
 The unsaved values apply to the page and to the content that owns the block data, when it has the document's own type:
 

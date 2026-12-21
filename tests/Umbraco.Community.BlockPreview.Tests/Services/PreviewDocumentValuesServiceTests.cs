@@ -60,6 +60,19 @@ public class PreviewDocumentValuesServiceTests
         Assert.That(_service.Get(UserKey, Guid.NewGuid()), Is.Null);
     }
 
+    [Test]
+    public void Store_KeepsOnlyTheMostRecentValuesPerUser()
+    {
+        Deserializes("{}", new PreviewDocumentValues { DocumentTypeKey = DocumentTypeKey });
+
+        Guid[] keys = Enumerable.Range(0, PreviewDocumentValuesService.MaxEntriesPerUser + 1)
+            .Select(_ => _service.Store(UserKey, "{}")!.Value)
+            .ToArray();
+
+        Assert.That(_service.Get(UserKey, keys[0]), Is.Null, "the oldest values should be replaced");
+        Assert.That(keys.Skip(1).Select(key => _service.Get(UserKey, key)), Has.All.Not.Null);
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]

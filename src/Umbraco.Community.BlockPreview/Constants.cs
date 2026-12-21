@@ -164,9 +164,9 @@
             public const string Content = "BlockPreview_Content_{0}";
 
             /// <summary>
-            /// Cache key template for the unsaved document values a backoffice user's editor sent.
+            /// Cache key template for the unsaved document values a backoffice user's editor sent, per user.
             /// </summary>
-            internal const string DocumentValues = "BlockPreview_DocumentValues_{0}_{1}";
+            internal const string DocumentValues = "BlockPreview_DocumentValues_{0}";
             
             /// <summary>
             /// Cache key for generated models.
