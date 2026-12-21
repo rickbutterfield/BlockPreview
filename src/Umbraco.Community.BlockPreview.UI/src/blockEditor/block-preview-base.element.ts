@@ -1,6 +1,7 @@
 import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
+import { dispatchBlockPreviewRendered } from './preview-rendered-event';
 import { css, html, ifDefined, nothing, property, PropertyValueMap, state, unsafeHTML } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
@@ -303,6 +304,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (data != null) {
                 this._htmlMarkup = data;
                 this._isLoading = false;
+                await this.notifyRendered(requestId);
             }
             else if (error) {
                 this._error = UmbApiError.isUmbApiError(error) ? error.message : this.localize.term('blockPreview_renderError');
@@ -317,6 +319,27 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this._isLoading = false;
             console.error('Block preview error:', error);
         }
+    }
+
+    /**
+     * Waits for Lit to commit the new markup to the DOM, then fires
+     * `blockpreview:rendered` so scripts can (re)initialise components inside it.
+     * Skipped if a newer render has started or nothing was rendered.
+     */
+    protected async notifyRendered(requestId: number) {
+        await this.updateComplete;
+        if (this._requestId !== requestId || !this._isConnected) return;
+
+        const root = this.renderRoot.querySelector<HTMLElement>('a.block-preview-edit');
+        if (!root) return;
+
+        dispatchBlockPreviewRendered(this, {
+            root,
+            contentKey: this.contentKey,
+            contentElementTypeAlias: this._blockContext.contentElementTypeAlias,
+            blockEditorAlias: this._blockContext.blockEditorAlias,
+            documentKey: this._blockContext.unique,
+        });
     }
 
     /**

@@ -119,3 +119,49 @@ For example:
     <p>This content will only be shown to content editors in the back office!</p>
 }
 ```
+
+## JavaScript in previews
+Preview HTML is inserted into the back office as markup, so `<script>` tags inside your block views don't run there, and components that start up on page load (carousels, sliders, tabs, maps) never initialise. Each preview also lives inside a shadow root, so `document.querySelector` can't see it.
+
+To fix this, BlockPreview fires a `blockpreview:rendered` DOM event after every preview render, including each re-render when an editor changes the block. It bubbles and crosses shadow boundaries, so you can listen for it on `document`. `event.detail` contains:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `root` | `HTMLElement` | The element that wraps the freshly rendered preview HTML. Query inside this. |
+| `contentKey` | `string \| undefined` | The block's content key. |
+| `contentElementTypeAlias` | `string` | Alias of the block's element type. |
+| `blockEditorAlias` | `string` | Alias of the block editor property. |
+| `documentKey` | `string` | Key of the document being edited. |
+
+Each render replaces the preview's markup, so initialise against the new elements every time the event fires.
+
+Load your script into the back office with a `backofficeEntryPoint` extension, for example in `App_Plugins/MySite/umbraco-package.json`:
+
+```json
+{
+  "name": "MySite.BlockPreviewScripts",
+  "extensions": [
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "MySite.BlockPreviewScripts",
+      "name": "MySite block preview scripts",
+      "js": "/App_Plugins/MySite/block-preview-scripts.js"
+    }
+  ]
+}
+```
+
+And in `App_Plugins/MySite/block-preview-scripts.js`:
+
+```js
+export const onInit = () => {
+  document.addEventListener('blockpreview:rendered', (event) => {
+    const { root, contentElementTypeAlias } = event.detail;
+    if (contentElementTypeAlias !== 'carouselBlock') return;
+
+    root.querySelectorAll('[data-carousel]').forEach((element) => initCarousel(element));
+  });
+};
+```
+
+Here `initCarousel` stands for whatever your front end already calls to start the component. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.
