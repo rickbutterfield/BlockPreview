@@ -63,4 +63,13 @@ describe('sanitizePreviewMarkup', () => {
         const result = sanitizePreviewMarkup('<my-carousel data-x="1" onclick="alert(1)">a</my-carousel><umb-modal>b</umb-modal>');
         expect(result).to.equal('<my-carousel data-x="1">a</my-carousel>b');
     });
+
+    it('keeps the Block Grid area elements that GetPreviewBlockGridItemAreasHtmlAsync writes', () => {
+        // Exactly what BlockPreviewTemplateExtensions puts into a preview.
+        const areas =
+            '<umb-block-grid-areas-container slot="areas"></umb-block-grid-areas-container>' +
+            '<umb-block-grid-entries part="area" class="umb-block-grid__area" area-key="7f1f2b4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b"></umb-block-grid-entries>';
+
+        expect(sanitizePreviewMarkup(areas)).to.equal(areas);
+    });
 });

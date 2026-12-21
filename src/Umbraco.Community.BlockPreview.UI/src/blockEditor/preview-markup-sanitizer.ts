@@ -7,6 +7,12 @@ const INERT_LINK_HREF = 'javascript:;';
 const BACKOFFICE_ELEMENT_PREFIX = 'umb-';
 
 /**
+ * The back office elements that preview markup is meant to contain. `GetPreviewBlockGridItemAreasHtmlAsync`
+ * writes these so a Block Grid preview can show and edit its areas.
+ */
+const ALLOWED_BACKOFFICE_ELEMENTS = ['umb-block-grid-areas-container', 'umb-block-grid-entries'];
+
+/**
  * Sandbox for iframes in a preview. Embeds (videos, maps) keep working, but they can
  * never navigate the back office itself, because `allow-top-navigation` is left out.
  */
@@ -67,10 +73,13 @@ export function sanitizePreviewMarkup(markup: string): string {
         // Keep leading <style> elements, which DOMPurify would otherwise drop with the <head>.
         FORCE_BODY: true,
         ADD_TAGS: ['iframe', 'link'],
-        ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'loading', 'referrerpolicy', 'scrolling', 'target'],
+        ADD_ATTR: ['allow', 'allowfullscreen', 'area-key', 'part', 'slot', 'frameborder', 'loading', 'referrerpolicy', 'scrolling', 'target'],
         // Let web components in block views through, but never the back office's own elements.
         CUSTOM_ELEMENT_HANDLING: {
-            tagNameCheck: (tagName: string) => !tagName.toLowerCase().startsWith(BACKOFFICE_ELEMENT_PREFIX),
+            tagNameCheck: (tagName: string) => {
+                const name = tagName.toLowerCase();
+                return !name.startsWith(BACKOFFICE_ELEMENT_PREFIX) || ALLOWED_BACKOFFICE_ELEMENTS.includes(name);
+            },
             attributeNameCheck: (attributeName: string) => !/^on/i.test(attributeName),
             allowCustomizedBuiltInElements: false,
         },

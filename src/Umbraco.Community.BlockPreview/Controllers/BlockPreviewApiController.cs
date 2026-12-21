@@ -642,6 +642,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// The base controller only requires back office access. Without this check any back office
         /// user could render a document's draft through a block view, including documents outside
         /// their start nodes or that they have no browse permission on.
+        /// This only covers a <c>nodeKey</c> that resolves to a document. The fallback for an unsaved
+        /// document (the first document of the same type) is not checked, because block conversion needs
+        /// an owner and there is no other to give it. Replacing that fallback is tracked in #370.
         /// </remarks>
         private async Task<bool> CanBrowseAsync(IPublishedContent content)
         {
