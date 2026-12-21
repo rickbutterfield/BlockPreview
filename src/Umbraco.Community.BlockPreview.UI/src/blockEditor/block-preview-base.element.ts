@@ -100,6 +100,9 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     /** Coalesces bursts of content/settings changes (typing) into one preview request. */
     #refreshDebouncer = new Debouncer();
 
+    /** A debounced refresh was cancelled by a disconnect (e.g. a sort/drag); run it on reconnect. */
+    #refreshPending = false;
+
     /** The preview anchor. Lit renders it empty; its children are morphed in by hand. */
     @query('a.block-preview-edit')
     private _previewAnchor?: HTMLAnchorElement | null;
@@ -142,6 +145,10 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         // stops the click before it can bubble to this preview's <a>. Running in capture
         // lets us cancel the unwanted ancestor navigation before propagation is stopped.
         this.addEventListener('click', this._handleAnchorNavGuard, { capture: true });
+        if (this.#refreshPending) {
+            this.#refreshPending = false;
+            this.renderBlockPreview();
+        }
     }
 
     override disconnectedCallback() {
@@ -169,7 +176,11 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (this._htmlMarkup) {
                 // Already showing a preview: wait for the editor to pause before asking
                 // for a new one, rather than sending a request per keystroke.
-                this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => this.renderBlockPreview());
+                this.#refreshPending = true;
+                this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => {
+                    this.#refreshPending = false;
+                    this.renderBlockPreview();
+                });
             } else {
                 this.renderBlockPreview();
             }
