@@ -99,4 +99,26 @@ public class PreviewMarkupCleanerTests
     {
         Assert.That(PreviewMarkupCleaner.Clean(markup), Is.EqualTo(markup));
     }
+
+    [TestCase("<xmp><p title=\"</xmp><img src=x onerror=alert(1)>\"></p></xmp>")]
+    [TestCase("<noembed><p title=\"</noembed><img src=x onerror=alert(1)>\"></p></noembed>")]
+    [TestCase("<noframes><p title=\"</noframes><img src=x onerror=alert(1)>\"></p></noframes>")]
+    [TestCase("<noscript><p title=\"</noscript><img src=x onerror=alert(1)>\"></p></noscript>")]
+    [TestCase("<iframe><p title=\"</iframe><img src=x onerror=alert(1)>\"></p></iframe>")]
+    [TestCase("<svg><style><img src=x onerror=alert(1)></style></svg>")]
+    [TestCase("<math><style><img src=x onerror=alert(1)></style></math>")]
+    public void Clean_WithMarkupTheBrowserParsesDifferently_RemovesTheHiddenHandler(string markup)
+    {
+        var result = PreviewMarkupCleaner.Clean(markup);
+
+        Assert.That(result, Does.Not.Contain("onerror").IgnoreCase);
+    }
+
+    [Test]
+    public void Clean_WithHtmlStyleElement_KeepsIt()
+    {
+        var result = PreviewMarkupCleaner.Clean("<style>.a{color:red}</style><p class=\"a\">Text</p>");
+
+        Assert.That(result, Is.EqualTo("<style>.a{color:red}</style><p class=\"a\">Text</p>"));
+    }
 }

@@ -1,6 +1,7 @@
 import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
+import { sanitizePreviewMarkup } from './preview-markup-sanitizer';
 import { css, html, ifDefined, nothing, property, PropertyValueMap, state, unsafeHTML } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
@@ -301,7 +302,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (this._requestId !== requestId) return;
 
             if (data != null) {
-                this._htmlMarkup = data;
+                this._htmlMarkup = sanitizePreviewMarkup(data);
                 this._isLoading = false;
             }
             else if (error) {
