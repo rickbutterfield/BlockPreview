@@ -137,7 +137,7 @@ Re-renders are patched into the existing preview rather than replacing it, so th
 
 Just before a preview that is already on the page is updated, BlockPreview fires `blockpreview:beforerender` with the same `detail`. The DOM is still the one your components were built on at that point, so tear them down there (for example, call your library's `destroy()`). The pair also fires once when the preview's stylesheets finish loading after its HTML, so components that measured the unstyled markup get set up again.
 
-Clicking a preview opens the block's editor. Add a `data-block-preview-interactive` attribute to a component's controls (or a wrapper around them) so that clicks there work the component instead.
+Clicking a preview opens the block's editor. Add a `data-block-preview-interactive` attribute to a component's controls (or a wrapper around them) so that clicks there work the component instead. A `data-block-preview-link` link inside such a component still navigates, because it is checked first. Only elements inside a block's own preview count, so a nested block in an interactive wrapper still opens its own editor.
 
 Load your script into the back office with a `backofficeEntryPoint` extension, for example in `App_Plugins/MySite/umbraco-package.json`:
 

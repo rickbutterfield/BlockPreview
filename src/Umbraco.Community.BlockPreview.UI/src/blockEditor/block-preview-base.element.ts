@@ -459,14 +459,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             return;
         }
 
-        // Interactive components (carousel arrows, tabs, …) opt out of opening the
-        // block editor: cancel the anchor's navigation but let their handlers run.
-        if (path.some(x => x instanceof Element && x.hasAttribute('data-block-preview-interactive'))) {
-            event.preventDefault();
-            return;
-        }
-
-        // Handle custom links within the preview
+        // Handle custom links within the preview. An explicit link wins over an
+        // interactive wrapper, so it still navigates inside an interactive area.
         const containsLink = path.filter(x => x instanceof Element && x.tagName === 'A' && x.hasAttribute('data-block-preview-link')) as Element[];
         if (containsLink.length > 0) {
             event.preventDefault();
@@ -477,6 +471,17 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             } else {
                 window.history.pushState({}, '', this._blockContext.workspaceEditContentPath);
             }
+            return;
+        }
+
+        // Interactive components (carousel arrows, tabs, …) opt out of opening the
+        // block editor: cancel the anchor's navigation but let their handlers run. Only
+        // the part of the path inside this block's own anchor counts, so a nested block
+        // sitting in a parent's interactive wrapper still opens its own editor.
+        const ownIndex = event.currentTarget ? path.indexOf(event.currentTarget) : -1;
+        const insideOwnAnchor = ownIndex >= 0 ? path.slice(0, ownIndex) : path;
+        if (insideOwnAnchor.some(x => x instanceof Element && x.hasAttribute('data-block-preview-interactive'))) {
+            event.preventDefault();
             return;
         }
 
