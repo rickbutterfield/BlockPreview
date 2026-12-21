@@ -24,28 +24,34 @@ export function morphPreviewMarkup(target: Element, markup: string): void {
     template.innerHTML = markup;
     const fragment = template.content;
 
-    // Idiomorph moves id'd elements it needs to reorder or drop through a holding
-    // element it appends to document.documentElement, i.e. outside this shadow root.
-    // Nested Umbraco elements would disconnect there with no context providers above
-    // them. Only morph when the ids line up exactly (so nothing needs moving);
-    // otherwise replace the markup, which is what every refresh did before.
-    if (!sameIdSequence(target, fragment)) {
+    // Idiomorph moves id'd elements it needs to reorder, reparent or drop through a
+    // holding element it appends to document.documentElement, i.e. outside this shadow
+    // root. Nested Umbraco elements would disconnect there with no context providers
+    // above them. Only morph when every id'd element sits at the same place (same id,
+    // same order, same ancestor tags); otherwise replace the markup, which is what
+    // every refresh did before.
+    if (idLayout(target) !== idLayout(fragment)) {
         target.replaceChildren(fragment);
         return;
     }
 
     Idiomorph.morph(target, fragment, {
         morphStyle: 'innerHTML',
-        // Don't overwrite the value of a field the editor is typing into.
-        ignoreActiveValue: true,
-        restoreFocus: true,
+        // ignoreActiveValue/restoreFocus are left off: Idiomorph checks
+        // document.activeElement, which is never inside this shadow root, so they'd do
+        // nothing here. Focus still survives because focused nodes are kept, not rebuilt.
         // Previews have no head of their own to merge.
         head: { style: 'none' },
     });
 }
 
-function sameIdSequence(a: ParentNode, b: ParentNode): boolean {
-    const idsA = Array.from(a.querySelectorAll('[id]'), (el) => el.id);
-    const idsB = Array.from(b.querySelectorAll('[id]'), (el) => el.id);
-    return idsA.length === idsB.length && idsA.every((id, i) => id === idsB[i]);
+/** Each id'd element's id and ancestor tag path below `root`, in document order. */
+function idLayout(root: ParentNode): string {
+    return Array.from(root.querySelectorAll('[id]'), (el) => {
+        const path: string[] = [];
+        for (let node = el.parentElement; node && node !== root; node = node.parentElement) {
+            path.push(node.tagName);
+        }
+        return `${path.reverse().join('>')}#${el.id}`;
+    }).join('\n');
 }

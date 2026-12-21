@@ -99,7 +99,10 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     /** Coalesces bursts of content/settings changes (typing) into one preview request. */
     #refreshDebouncer = new Debouncer();
 
-    /** A debounced refresh was cancelled by a disconnect (e.g. a sort/drag); run it on reconnect. */
+    /**
+     * A debounced refresh was cancelled by a disconnect (e.g. a sort/drag); run it on
+     * reconnect. Stays set on an element removed for good, which is harmless.
+     */
     #refreshPending = false;
 
     /** The preview anchor. Lit renders it empty; its children are morphed in by hand. */
