@@ -152,3 +152,67 @@ describe('BlockPreviewBaseElement refresh', () => {
         expect(el.calls).to.equal(before + 1);
     });
 });
+
+describe('morphPreviewMarkup edge cases', () => {
+    it('does not put <html>/<head>/<body> into the preview when the markup mentions </body>', () => {
+        const target = document.createElement('div');
+        target.innerHTML = '<p>old</p>';
+        morphPreviewMarkup(target, '<p data-x="</body>">new</p>');
+        expect(target.querySelector('html, head, body')).to.equal(null);
+        expect(target.querySelector('p')!.textContent).to.equal('new');
+    });
+
+    it('does not run scripts in the markup', () => {
+        const target = document.createElement('div');
+        document.body.append(target);
+        (window as any).__previewScriptRan = false;
+        morphPreviewMarkup(target, '<p>x</p><script>window.__previewScriptRan = true</script>');
+        expect((window as any).__previewScriptRan).to.equal(false);
+        target.remove();
+    });
+
+    it('replaces instead of morphing when ids would have to move, so nothing leaves the shadow root', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const target = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+        target.innerHTML = '<div id="a">a</div><div id="b">b</div>';
+        const appended: Node[] = [];
+        const observer = new MutationObserver((records) => records.forEach((r) => appended.push(...r.addedNodes)));
+        observer.observe(document.documentElement, { childList: true });
+
+        morphPreviewMarkup(target, '<div id="b">b</div><div id="a">a</div>');
+
+        observer.takeRecords().forEach((r) => appended.push(...r.addedNodes));
+        observer.disconnect();
+        expect(appended.length).to.equal(0);
+        expect(Array.from(target.children, (c) => c.id)).to.deep.equal(['b', 'a']);
+        host.remove();
+    });
+
+    it('still morphs when the ids are unchanged', () => {
+        const target = document.createElement('div');
+        target.innerHTML = '<div id="a"><span>1</span></div>';
+        const a = target.querySelector('#a');
+        morphPreviewMarkup(target, '<div id="a"><span>2</span></div>');
+        expect(target.querySelector('#a')).to.equal(a);
+        expect(a!.textContent).to.equal('2');
+    });
+});
+
+describe('BlockPreviewBaseElement refresh across a move', () => {
+    it('runs a refresh that was pending when the block was disconnected', async () => {
+        const el = await createPreview(['<p>one</p>']);
+        const before = el.calls;
+        const parent = el.parentElement!;
+
+        el.content = { key: 'content', contentTypeKey: 'elementKey', value: 'edited' } as any;
+        await el.updateComplete;
+        el.remove();
+        parent.append(el);
+        await nextTick();
+
+        expect(el.calls).to.equal(before + 1);
+        await wait(PREVIEW_REFRESH_DEBOUNCE_MS + 50);
+        expect(el.calls).to.equal(before + 1);
+    });
+});
