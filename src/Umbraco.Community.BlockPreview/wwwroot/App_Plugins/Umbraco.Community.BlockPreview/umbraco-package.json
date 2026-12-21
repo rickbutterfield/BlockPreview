@@ -2,7 +2,7 @@
   "$schema": "../umbraco-package-schema.json",
   "name": "Umbraco.Community.BlockPreview",
   "id": "Umbraco.Community.BlockPreview",
-  "version": "5.7.0--alpha.preview.37.gb532e7f",
+  "version": "5.5.0-alpha",
   "allowTelemetry": true,
   "extensions": [
     {
