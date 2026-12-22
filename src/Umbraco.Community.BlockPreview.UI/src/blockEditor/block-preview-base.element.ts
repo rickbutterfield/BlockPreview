@@ -498,11 +498,13 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this._error = null;
 
         const requestId = ++this._requestId;
+        // Umbraco clears the consumed context if the block leaves the page while this is waiting.
+        const previewContext = this._blockPreviewContext!;
 
         try {
-            if (!await this.#updateDocumentValuesKey(requestId)) return;
+            if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
 
-            let result = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+            let result = await previewContext.requestQueue.enqueue(() =>
                 this.callPreviewApi()
             );
 
@@ -512,11 +514,11 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (missingKey) {
                 // The server restarted, or dropped the values after a while. Store them again and retry
                 // once: without that, every later preview would silently render the saved values.
-                this._blockPreviewContext!.forgetDocumentValuesKey(missingKey);
-                if (!await this.#updateDocumentValuesKey(requestId)) return;
+                previewContext.forgetDocumentValuesKey(missingKey);
+                if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
 
                 if (this._blockContext.documentValuesKey) {
-                    result = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+                    result = await previewContext.requestQueue.enqueue(() =>
                         this.callPreviewApi()
                     );
 
@@ -550,9 +552,9 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
      * @returns {Promise<boolean>} False when a newer render started meanwhile. The key is left alone then,
      * because that render may be queued and still has to send its own.
      */
-    async #updateDocumentValuesKey(requestId: number): Promise<boolean> {
+    async #updateDocumentValuesKey(requestId: number, previewContext: BlockPreviewContext): Promise<boolean> {
         const key = this._documentValues
-            ? await this._blockPreviewContext!.getDocumentValuesKey(
+            ? await previewContext.getDocumentValuesKey(
                 buildDocumentValuesPayload(this._documentValues, this._blockContext.culture))
             : undefined;
 
