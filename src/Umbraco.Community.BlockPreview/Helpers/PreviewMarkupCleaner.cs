@@ -50,7 +50,10 @@ namespace Umbraco.Community.BlockPreview.Helpers
                 foreach (var link in links)
                 {
                     link.SetAttributeValue("href", "javascript:;");
-                    link.SetAttributeValue("data-block-preview-link", "true");
+
+                    // A link in an interactive component belongs to that component, so it doesn't open the block editor.
+                    if (!link.AncestorsAndSelf().Any(element => element.Attributes.Contains(InteractiveAttribute)))
+                        link.SetAttributeValue("data-block-preview-link", "true");
                 }
             }
 

@@ -109,6 +109,15 @@ public class PreviewMarkupCleanerTests
     }
 
     [Test]
+    public void Clean_WithLinksInAnInteractiveComponent_MarksOnlyTheOnesTheViewMarked()
+    {
+        var result = PreviewMarkupCleaner.Clean("<div data-block-preview-interactive><a href=\"#2\">2</a><a href=\"/x\" data-block-preview-link>Edit</a></div>");
+
+        Assert.That(result, Does.Contain("<a href=\"javascript:;\">2</a>"));
+        Assert.That(result, Does.Contain("data-block-preview-link=\"true\">Edit</a>").Or.Contain("data-block-preview-link>Edit</a>"));
+    }
+
+    [Test]
     public void Clean_WithAnInteractiveComponent_StillDisablesControlsOutsideIt()
     {
         var result = PreviewMarkupCleaner.Clean("<div data-block-preview-interactive><button>Next</button></div><button>Buy</button>");

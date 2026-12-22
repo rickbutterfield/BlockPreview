@@ -15,8 +15,12 @@ import { Debouncer, PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
  *  whose composed path passes through one of these did not target the block body. */
 const BLOCK_ACTION_ELEMENTS = ['UUI-ACTION-BAR', 'UMB-BLOCK-ACTION', 'UMB-BLOCK-SCALE-HANDLER'];
 
-/** Native controls whose own click behaviour (open, check, focus, play) must not be cancelled. */
-const NATIVE_CONTROLS = 'summary, label, select, textarea, video, audio, input:not([type="submit"], [type="image"])';
+/**
+ * Controls that open or toggle on click, so the click must not be cancelled. The browser runs their
+ * behaviour instead of the anchor's. That isn't so for other fields (text inputs, selects): they work
+ * with the click cancelled, and without that the browser would follow the anchor.
+ */
+const TOGGLE_CONTROLS = 'summary, label, input[type="checkbox"], input[type="radio"]';
 
 /**
  * Decides whether a click should cancel the preview anchor's navigation.
@@ -174,8 +178,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
 
     protected override willUpdate(changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
         super.willUpdate(changedProperties);
-        // An error takes the preview off the page. Let scripts tear down while it is still there.
-        if (this._error && this.#morphedAnchor?.isConnected) {
+        // An error or empty markup takes the preview off the page. Let scripts tear down while it is still there.
+        if ((this._error || !this._htmlMarkup) && this.#morphedAnchor?.isConnected) {
             dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(this.#morphedAnchor));
             this.#morphedAnchor = undefined;
             this.#morphedMarkup = undefined;
@@ -439,20 +443,26 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     protected _handleClick(event: PointerEvent) {
+        const path = event.composedPath();
+        const ownIndex = event.currentTarget ? path.indexOf(event.currentTarget) : -1;
+        const insideOwnAnchor = (ownIndex >= 0 ? path.slice(0, ownIndex) : path).filter(x => x instanceof Element);
+        const isInteractive = insideOwnAnchor.some(x => x.hasAttribute('data-block-preview-interactive'));
+
         // Detect drag/resize interactions: if the pointer moved significantly between
         // pointerdown and click, suppress the navigation. This prevents the edit modal
         // from opening when the user finishes resizing a grid block.
         const pointerType = 'pointerType' in event ? (event as PointerEvent).pointerType : '';
         if (pointerType !== '') {
-            if (!this._pointerStartPos) {
+            if (!this._pointerStartPos && !isInteractive) {
                 // Pointer click with no corresponding pointerdown on this element —
-                // likely a resize/drag that ended over our <a> tag.
+                // likely a resize/drag that ended over our <a> tag. Not so in an interactive
+                // component: clicking a <label> sends a second click to its control.
                 event.preventDefault();
                 event.stopPropagation();
                 return;
             }
-            const dx = Math.abs(event.clientX - this._pointerStartPos.x);
-            const dy = Math.abs(event.clientY - this._pointerStartPos.y);
+            const dx = Math.abs(event.clientX - (this._pointerStartPos?.x ?? event.clientX));
+            const dy = Math.abs(event.clientY - (this._pointerStartPos?.y ?? event.clientY));
             this._pointerStartPos = null;
             if (dx > 5 || dy > 5) {
                 event.preventDefault();
@@ -461,8 +471,6 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             }
         }
         this._pointerStartPos = null;
-
-        const path = event.composedPath();
 
         // Cancel navigation for clicks on a nested block's action bar / resize handle
         // (delete, copy, …) so the parent block's <a> doesn't navigate when interacting
@@ -489,21 +497,17 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             return;
         }
 
+        // Leave clicks on nested blocks, and on an area's own buttons, alone. A block or area
+        // sitting in this one's interactive wrapper still opens what it normally would.
+        if (insideOwnAnchor.some(x => x.matches('a.block-preview-edit, umb-block-grid-entries'))) return;
+
         // Interactive components (carousel arrows, tabs, …) opt out of opening the block editor.
-        const ownIndex = event.currentTarget ? path.indexOf(event.currentTarget) : -1;
-        const insideOwnAnchor = (ownIndex >= 0 ? path.slice(0, ownIndex) : path).filter(x => x instanceof Element);
-
-        // A nested block's preview has already handled its own click. Leave it alone, so a block
-        // sitting in this one's interactive wrapper still opens its own editor.
-        if (insideOwnAnchor.some(x => x.matches('a.block-preview-edit'))) return;
-
-        if (insideOwnAnchor.some(x => x.hasAttribute('data-block-preview-interactive'))) {
+        if (isInteractive) {
             // Umbraco's router listens on window and follows the anchor even when the click's
             // default was prevented, so the click has to stop here. The component's own handlers
             // sit inside the anchor and have already run.
             event.stopPropagation();
-            // A native control handles the click instead of the anchor, and cancelling would break it.
-            if (!insideOwnAnchor.some(x => x.matches(NATIVE_CONTROLS))) {
+            if (!insideOwnAnchor.some(x => x.matches(TOGGLE_CONTROLS))) {
                 event.preventDefault();
             }
             return;

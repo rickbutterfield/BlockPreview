@@ -282,6 +282,48 @@ describe('BlockPreviewBaseElement click opt-out', () => {
         expect(root.querySelector('input')!.checked).to.equal(false);
     });
 
+    it('cancels the click on a text field, which would otherwise follow the anchor', async () => {
+        const el = await createPreview(interactive('<textarea></textarea><select></select><input>'));
+
+        for (const field of el.shadowRoot!.querySelectorAll<HTMLElement>('textarea, select, input')) {
+            let click: Event | undefined;
+            field.addEventListener('click', (e) => { click = e; });
+            expect(clickAndRoute(field)).to.equal(null);
+            expect(click!.defaultPrevented, field.tagName).to.equal(true);
+        }
+    });
+
+    it('accepts the second mouse click a label sends to its checkbox', async () => {
+        const el = await createPreview(interactive('<input type="checkbox">'));
+        const box = el.shadowRoot!.querySelector('input')!;
+
+        box.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', bubbles: true, composed: true, cancelable: true }));
+
+        expect(box.checked).to.equal(true);
+    });
+
+    it('runs a link in an interactive component without opening the block editor', async () => {
+        // As the server cleaner leaves it.
+        const el = await createPreview(interactive('<a href="javascript:;" class="next">next</a>'));
+        const pushState = window.history.pushState;
+        let pushed = false;
+        window.history.pushState = () => { pushed = true; };
+
+        try {
+            expect(clickAndRoute(el.shadowRoot!.querySelector('.next')!)).to.equal(null);
+        } finally {
+            window.history.pushState = pushState;
+        }
+
+        expect(pushed).to.equal(false);
+    });
+
+    it('leaves the buttons of an area in an interactive wrapper to the router', async () => {
+        const el = await createPreview(interactive('<umb-block-grid-entries><a href="/create" class="create">Add</a></umb-block-grid-entries>'));
+
+        expect(clickAndRoute(el.shadowRoot!.querySelector('.create')!)).to.equal('/create');
+    });
+
     it('never submits a form in an interactive component', async () => {
         const el = await createPreview(interactive('<form action="/elsewhere"><button>Send</button></form>'));
         const form = el.shadowRoot!.querySelector('form')!;
@@ -401,6 +443,16 @@ describe('BlockPreviewBaseElement render events', () => {
         await el.updateComplete;
 
         expect(log).to.deep.equal(['before', 'rendered']);
+    });
+
+    it('fires beforerender when a refresh returns no markup', async () => {
+        const el = await createPreview(['<p>one</p>', '']);
+        const log = record(el);
+
+        await el.render_();
+        await el.updateComplete;
+
+        expect(log).to.deep.equal(['before']);
     });
 
     it('fires the pair once when stylesheets load after the preview', async () => {
