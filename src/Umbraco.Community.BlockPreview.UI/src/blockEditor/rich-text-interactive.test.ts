@@ -75,6 +75,17 @@ describe('interactive components in a rich text preview', () => {
         expect(reached).to.deep.equal(['dragstart']);
     });
 
+    it('leaves dropped files to the editor, so the browser does not open them instead', async () => {
+        const { root, reached } = await createPreview();
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(['x'], 'photo.png', { type: 'image/png' }));
+        for (const type of ['dragover', 'drop']) {
+            const event = new DragEvent(type, { bubbles: true, composed: true, cancelable: true, dataTransfer });
+            expect(root.querySelector('input')!.dispatchEvent(event), type).to.equal(false);
+        }
+        expect(reached).to.deep.equal(['dragover', 'drop']);
+    });
+
     it('leaves events from the rest of the preview to the editor', async () => {
         const { root, reached } = await createPreview();
         fire(root.querySelector('h1')!, 'mousedown');

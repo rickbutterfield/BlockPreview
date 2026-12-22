@@ -31,6 +31,9 @@ export class RichTextPreviewCustomView extends BlockPreviewBaseElement<BlockCont
         // Text can be dragged out of and into a field. Dragging anything else still moves the block.
         if (EDITOR_DRAG_EVENTS.includes(event.type) && !inside[0].matches('input, textarea')) return;
 
+        // Files go to the editor, which uploads them. Left to a field, the browser may open the file instead.
+        if (event instanceof DragEvent && event.dataTransfer?.types.includes('Files')) return;
+
         event.stopPropagation();
 
         // The back office listens on window for its shortcuts, such as save. Pass those on, past the editor.
