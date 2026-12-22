@@ -18,6 +18,11 @@ namespace Umbraco.Community.BlockPreview.Helpers
         private static readonly string[] UrlAttributes = ["href", "xlink:href", "src", "action", "formaction", "data"];
 
         /// <summary>
+        /// Marks an element in a block view as a component that handles its own clicks in the back office.
+        /// </summary>
+        private const string InteractiveAttribute = "data-block-preview-interactive";
+
+        /// <summary>
         /// SVG animation elements that can change another attribute's value.
         /// </summary>
         private static readonly string[] SvgAnimationElements = ["set", "animate", "animatetransform", "animatemotion"];
@@ -45,12 +50,16 @@ namespace Umbraco.Community.BlockPreview.Helpers
                 foreach (var link in links)
                 {
                     link.SetAttributeValue("href", "javascript:;");
-                    link.SetAttributeValue("data-block-preview-link", "true");
+
+                    // A link in an interactive component belongs to that component, so it doesn't open the block editor.
+                    if (!link.AncestorsAndSelf().Any(element => element.Attributes.Contains(InteractiveAttribute)))
+                        link.SetAttributeValue("data-block-preview-link", "true");
                 }
             }
 
-            // disable forms so they can't be submitted via tab
-            var formElements = content.DocumentNode.SelectNodes("//input | //textarea | //select | //button");
+            // Disable form controls so they can't be used by accident. A browser sends no clicks to a disabled control,
+            // so those in a component that opted in to clicks stay enabled. The back office cancels any form submit.
+            var formElements = content.DocumentNode.SelectNodes($"(//input | //textarea | //select | //button)[not(ancestor-or-self::*[@{InteractiveAttribute}])]");
             if (formElements != null)
             {
                 foreach (var formElement in formElements)
