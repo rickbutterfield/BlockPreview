@@ -11,6 +11,7 @@ using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Infrastructure.Scoping;
 using Umbraco.Community.BlockPreview.Controllers;
+using Umbraco.Community.BlockPreview.Helpers;
 
 namespace Umbraco.Community.BlockPreview.Tests.Controllers;
 
@@ -29,10 +30,10 @@ public class BlockPreviewApiControllerTests
     // page) also gets null from Get and takes the same route, but the fallback that follows is not exercised here.
     //
     // With a document owner type the entity service must not be called at all: it is a strict mock with no setup.
-    [TestCase(true, true, TestName = "GetPublishedContent_LibraryElementKey_DoesNotAskTheDocumentCache")]
-    [TestCase(true, false, TestName = "GetPublishedContent_ElementOwnerTypeWithPageKey_ResolvesThePage")]
-    [TestCase(false, false, TestName = "GetPublishedContent_DocumentOwnerType_ResolvesThePageWithoutAnEntityLookup")]
-    public void GetPublishedContent_ResolvesContent(bool ownerTypeIsElement, bool nodeIsLibraryElement)
+    [TestCase(true, true, TestName = "GetPreviewContent_LibraryElementKey_DoesNotAskTheDocumentCache")]
+    [TestCase(true, false, TestName = "GetPreviewContent_ElementOwnerTypeWithPageKey_ResolvesThePage")]
+    [TestCase(false, false, TestName = "GetPreviewContent_DocumentOwnerType_ResolvesThePageWithoutAnEntityLookup")]
+    public void GetPreviewContent_ResolvesContent(bool ownerTypeIsElement, bool nodeIsLibraryElement)
     {
         var page = Mock.Of<IPublishedContent>();
 
@@ -68,18 +69,18 @@ public class BlockPreviewApiControllerTests
 
         var controller = CreateController(contextAccessor.Object, contentTypeCache.Object, entityService.Object);
 
-        var (content, isActualContent) = GetPublishedContent(controller, NodeKey, OwnerTypeKey);
+        var (resolvedPage, content) = GetPreviewContent(controller, NodeKey, OwnerTypeKey);
 
         if (nodeIsLibraryElement)
         {
             Assert.That(content, Is.Null);
-            Assert.That(isActualContent, Is.False);
+            Assert.That(resolvedPage, Is.Null);
             contentCache.Verify(c => c.GetById(It.IsAny<bool>(), It.IsAny<Guid>()), Times.Never);
         }
         else
         {
             Assert.That(content, Is.SameAs(page));
-            Assert.That(isActualContent, Is.True);
+            Assert.That(resolvedPage, Is.SameAs(page));
         }
 
         entityService.VerifyAll();
@@ -88,7 +89,7 @@ public class BlockPreviewApiControllerTests
     // The action's `Guid nodeKey` is Guid.Empty when the request omits it, so there is nothing to look up: the strict
     // IEntityService mock has no setup, so any call to it fails the test.
     [Test]
-    public void GetPublishedContent_EmptyNodeKey_DoesNotLookUpTheEntity()
+    public void GetPreviewContent_EmptyNodeKey_DoesNotLookUpTheEntity()
     {
         var contentCache = new Mock<IPublishedContentCache>();
         var umbracoContext = new Mock<IUmbracoContext>();
@@ -105,15 +106,35 @@ public class BlockPreviewApiControllerTests
         var entityService = new Mock<IEntityService>(MockBehavior.Strict);
         var controller = CreateController(contextAccessor.Object, contentTypeCache.Object, entityService.Object);
 
-        var (content, isActualContent) = GetPublishedContent(controller, Guid.Empty, OwnerTypeKey);
+        var (resolvedPage, content) = GetPreviewContent(controller, Guid.Empty, OwnerTypeKey);
 
         Assert.That(content, Is.Null);
-        Assert.That(isActualContent, Is.False);
+        Assert.That(resolvedPage, Is.Null);
         entityService.VerifyAll();
     }
 
+    // The type cache throws for an empty key, which used to end the request before the Browse check on the page.
+    [Test]
+    public void GetPreviewContent_WithoutAnOwnerType_ResolvesThePage()
+    {
+        var page = Mock.Of<IPublishedContent>();
+        var contentCache = new Mock<IPublishedContentCache>();
+        contentCache.Setup(c => c.GetById(true, NodeKey)).Returns(page);
+        var umbracoContext = new Mock<IUmbracoContext>();
+        umbracoContext.SetupGet(c => c.Content).Returns(contentCache.Object);
+        IUmbracoContext? contextOut = umbracoContext.Object;
+        var contextAccessor = new Mock<IUmbracoContextAccessor>();
+        contextAccessor.Setup(a => a.TryGetUmbracoContext(out contextOut)).Returns(true);
+        var contentTypeCache = new Mock<IPublishedContentTypeCache>();
+        contentTypeCache.Setup(c => c.Get(It.IsAny<PublishedItemType>(), Guid.Empty)).Throws(new Exception("no such content type"));
+
+        var controller = CreateController(contextAccessor.Object, contentTypeCache.Object, new Mock<IEntityService>(MockBehavior.Strict).Object);
+
+        Assert.That(GetPreviewContent(controller, NodeKey, Guid.Empty).Page, Is.SameAs(page));
+    }
+
     // The controller has a long constructor and no seam, so create it uninitialized and set only the fields that
-    // GetPublishedContent reads. The scope provider is a mock that returns mocks, so a call that falls through to the
+    // GetPreviewContent reads. The scope provider is a mock that returns mocks, so a call that falls through to the
     // document cache fallback gets a scope; the runtime cache mock never runs the factory, so it returns null.
     private static BlockPreviewApiController CreateController(
         IUmbracoContextAccessor contextAccessor,
@@ -132,21 +153,18 @@ public class BlockPreviewApiControllerTests
         return controller;
     }
 
-    private static (IPublishedContent? Content, bool IsActualContent) GetPublishedContent(
-        BlockPreviewApiController controller, Guid nodeKey, Guid documentTypeUnique)
+    private static PreviewContent GetPreviewContent(BlockPreviewApiController controller, Guid nodeKey, Guid documentTypeUnique, Guid? parentKey = null)
     {
         var method = typeof(BlockPreviewApiController).GetMethod(
-            "GetPublishedContent",
+            "GetPreviewContent",
             BindingFlags.NonPublic | BindingFlags.Instance,
             binder: null,
-            types: [typeof(Guid?), typeof(Guid?), typeof(bool).MakeByRefType()],
+            types: [typeof(Guid?), typeof(Guid?), typeof(Guid?)],
             modifiers: null);
         Assert.That(method, Is.Not.Null,
-            "BlockPreviewApiController no longer has the private GetPublishedContent(Guid?, Guid?, out bool) overload; update this test.");
+            "BlockPreviewApiController no longer has the private GetPreviewContent(Guid?, Guid?, Guid?) overload; update this test.");
 
-        object?[] args = [nodeKey, documentTypeUnique, false];
-        var content = (IPublishedContent?)method!.Invoke(controller, args);
-        return (content, (bool)args[2]!);
+        return (PreviewContent)method!.Invoke(controller, [nodeKey, documentTypeUnique, parentKey])!;
     }
 
     private static void SetField(object target, string name, object value)

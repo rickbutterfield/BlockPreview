@@ -6,11 +6,16 @@ import { BlockPreviewEventDetail, dispatchBlockPreviewBeforeRender, dispatchBloc
 import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType, type UmbBlockExposeModel } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
+import { UMB_PARENT_ENTITY_CONTEXT } from '@umbraco-cms/backoffice/entity';
+import type { Observable } from '@umbraco-cms/backoffice/external/rxjs';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UMB_PROPERTY_DATASET_CONTEXT } from '@umbraco-cms/backoffice/property';
 import { UmbApiError } from '@umbraco-cms/backoffice/resources';
 import { resolvePreviewCulture } from './preview-culture';
 import { resolveLayoutKey, type LayoutItemLike } from './layout-key';
+import type { UmbContentWorkspaceContext } from '@umbraco-cms/backoffice/content';
+import { observeMultiple } from '@umbraco-cms/backoffice/observable-api';
+import { buildDocumentValuesPayload, DocumentValuesSource } from './document-values';
 import { morphPreviewMarkup } from './preview-morph';
 import { Debouncer, PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 
@@ -76,6 +81,14 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
      */
     protected _ownerContentTypeUnique?: string;
 
+    /** Whether the document is still being created, and so does not exist on the server yet. */
+    protected _isNewDocument: boolean = false;
+
+    /** The document's unsaved state, overlaid on the server so previews render what the editor sees. */
+    protected _documentValues?: DocumentValuesSource;
+
+    #documentValuesSnapshot?: string;
+
     @property({ attribute: false, hasChanged: (val: any, old: any) => JSON.stringify(val) !== JSON.stringify(old) })
     content?: UmbBlockDataType;
 
@@ -117,7 +130,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     /** Tracks pointerdown position on the <a> tag to distinguish clicks from drags. */
     private _pointerStartPos: { x: number; y: number } | null = null;
 
-    /** Coalesces bursts of content/settings changes (typing) into one preview request. */
+    /** Coalesces bursts of changes to the block or the document (typing) into one preview request. */
     #refreshDebouncer = new Debouncer();
 
     /**
@@ -147,7 +160,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     protected abstract observeBlockValue(): void;
 
     /** Call the appropriate BlockPreviewService API method and return the result. */
-    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown }>;
+    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown; documentValuesMissing?: boolean }>;
 
     /** Fetch stylesheet paths from the appropriate BlockPreviewService endpoint. */
     protected abstract fetchStylesheets(): Promise<string[] | undefined>;
@@ -160,6 +173,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             // nearest block workspace when nested, so no individual view can silently
             // miss it. Harmless for top-level previews (no block workspace to observe).
             this.observeOwnerContentType();
+            this.observeParentEntity();
             await this.setupContextObservers();
         });
     }
@@ -213,15 +227,20 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (this._htmlMarkup) {
                 // Already showing a preview: wait for the editor to pause before asking
                 // for a new one, rather than sending a request per keystroke.
-                this.#refreshPending = true;
-                this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => {
-                    this.#refreshPending = false;
-                    this.renderBlockPreview();
-                });
+                this.#scheduleRefresh();
             } else {
                 this.renderBlockPreview();
             }
         }
+    }
+
+    /** Renders again once the editor pauses, whether the block or the document around it changed. */
+    #scheduleRefresh() {
+        this.#refreshPending = true;
+        this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => {
+            this.#refreshPending = false;
+            this.renderBlockPreview();
+        });
     }
 
     /**
@@ -343,6 +362,64 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     /**
+     * Observe the parent of the document. A document that has not been saved yet cannot be
+     * found on the server, which then renders the preview against this parent instead.
+     */
+    protected observeParentEntity() {
+        this.consumeContext(UMB_PARENT_ENTITY_CONTEXT, (context) => {
+            if (!context) return;
+            this.observe(context.parent, (parent) => {
+                const parentUnique = parent?.unique ?? '';
+                if (parentUnique === this._blockContext.parentUnique) return;
+                this._blockContext.parentUnique = parentUnique;
+
+                // The parent resolves asynchronously, so blocks that already exist when a
+                // document is created (e.g. from a blueprint) may have rendered without it.
+                if (this._isNewDocument && this._workspaceContextResolved) {
+                    this.renderBlockPreview();
+                }
+            });
+        });
+    }
+
+    /** Tracks whether the document workspace is creating a new document. */
+    protected observeIsNewDocument(isNew: Observable<boolean | undefined> | undefined) {
+        this.observe(isNew, (value) => {
+            this._isNewDocument = value === true;
+        });
+    }
+
+    /**
+     * Observe the document's unsaved values and name. They are overlaid on the server, so a block view that reads
+     * the page (for example `Umbraco.AssignedContentItem`) sees what the editor sees rather than the saved values.
+     * A change re-renders the preview once the editor pauses, so typing does not send a request per keystroke.
+     */
+    protected observeDocumentValues(context: UmbContentWorkspaceContext | undefined) {
+        // Only a full content workspace exposes its values. Without them the preview renders the saved values.
+        if (!context?.values || !context.variants || !context.structure?.contentTypeUniques) return;
+        this.observe(
+            observeMultiple([context.values, context.variants, context.structure.contentTypeUniques]),
+            ([values, variants, contentTypeUniques]) => {
+                this._documentValues = {
+                    documentTypeKey: contentTypeUniques?.[0],
+                    values: values as DocumentValuesSource['values'],
+                    variants: variants as DocumentValuesSource['variants'],
+                };
+
+                const snapshot = JSON.stringify(buildDocumentValuesPayload(this._documentValues, this.previewCulture));
+                const previous = this.#documentValuesSnapshot;
+                this.#documentValuesSnapshot = snapshot;
+
+                // The first values arrive with the workspace, which renders the preview anyway.
+                if (previous === undefined || previous === snapshot || !this._workspaceContextResolved) return;
+
+                this.#scheduleRefresh();
+            },
+            '_observeDocumentValues',
+        );
+    }
+
+    /**
      * Fallback workspace observation via UMB_BLOCK_WORKSPACE_CONTEXT.
      * Used when the primary workspace context is unavailable (e.g. nested block editing).
      */
@@ -457,13 +534,35 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this._error = null;
 
         const requestId = ++this._requestId;
+        // Umbraco clears the consumed context if the block leaves the page while this is waiting.
+        const previewContext = this._blockPreviewContext!;
 
         try {
-            const { data, error } = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+            if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
+
+            let result = await previewContext.requestQueue.enqueue(() =>
                 this.callPreviewApi()
             );
 
             if (this._requestId !== requestId) return;
+
+            const missingKey = result.documentValuesMissing ? this._blockContext.documentValuesKey : undefined;
+            if (missingKey) {
+                // The server restarted, or dropped the values after a while. Store them again and retry
+                // once: without that, every later preview would silently render the saved values.
+                previewContext.forgetDocumentValuesKey(missingKey);
+                if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
+
+                if (this._blockContext.documentValuesKey) {
+                    result = await previewContext.requestQueue.enqueue(() =>
+                        this.callPreviewApi()
+                    );
+
+                    if (this._requestId !== requestId) return;
+                }
+            }
+
+            const { data, error } = result;
 
             if (data != null) {
                 this._htmlMarkup = sanitizePreviewMarkup(data);
@@ -482,6 +581,22 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this._isLoading = false;
             console.error('Block preview error:', error);
         }
+    }
+
+    /**
+     * Stores the document's unsaved values and puts their key on the block context.
+     * @returns {Promise<boolean>} False when a newer render started meanwhile. The key is left alone then,
+     * because that render may be queued and still has to send its own.
+     */
+    async #updateDocumentValuesKey(requestId: number, previewContext: BlockPreviewContext): Promise<boolean> {
+        const key = this._documentValues
+            ? await previewContext.getDocumentValuesKey(
+                buildDocumentValuesPayload(this._documentValues, this.previewCulture))
+            : undefined;
+
+        if (this._requestId !== requestId) return false;
+        this._blockContext.documentValuesKey = key;
+        return true;
     }
 
     /**

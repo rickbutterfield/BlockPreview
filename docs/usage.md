@@ -102,7 +102,7 @@ When rendering a preview, BlockPreview invokes your ViewComponent with the block
 
 - A single parameter that accepts the block item, e.g. `InvokeAsync(BlockGridItem item)`
 - Parameters named after the block item's properties, e.g. `InvokeAsync(IPublishedElement content, IPublishedElement? settings)`. With more than one parameter, a name that matches a property of the block item always takes that property's value, whatever the parameter's type, so a parameter called `content`, `settings` or `areas` must be able to accept it.
-- Parameters that accept the block item and/or the current page, e.g. `InvokeAsync(BlockGridItem model, IPublishedContent? currentPage)`. Any other parameter whose type accepts the block item or an `IPublishedContent` is filled in the same way, whatever its name; that includes `IPublishedElement`, which gets the page, not the block's content. The current page is the content the preview is shown for; if that document isn't saved yet, it is another document of the same document type (the first one in the content tree, published or not), when there is one. A parameter typed `object` is never filled this way, and any parameter that isn't filled keeps its default value.
+- Parameters that accept the block item and/or the current page, e.g. `InvokeAsync(BlockGridItem model, IPublishedContent? currentPage)`. Any other parameter whose type accepts the block item or an `IPublishedContent` is filled in the same way, whatever its name; that includes `IPublishedElement`, which gets the page, not the block's content. This parameter gets the document being edited; if that isn't saved yet, it gets another document of the same document type (the first one in the content tree, published or not), or the new document's parent when there is none you have access to. That can differ from `Umbraco.AssignedContentItem`, as explained in [Documents that aren't saved yet](#documents-that-arent-saved-yet). The values the editor hasn't saved yet stand in for the saved ones, see [Unsaved changes](#unsaved-changes). A parameter typed `object` is never filled this way, and any parameter that isn't filled keeps its default value.
 
 If your front-end passes extra arguments, such as `new { model = item, currentPage = Model }`, make sure they follow one of these patterns so the back office preview gets the same values.
 
@@ -135,6 +135,41 @@ For example:
     <p>This content will only be shown to content editors in the back office!</p>
 }
 ```
+
+## Documents that aren't saved yet
+While a document is being created, it doesn't exist on the server yet. The preview then uses the document's parent in its place, so `Umbraco.AssignedContentItem` is the parent and the preview resolves the same site, ancestors and domain culture as the new document will.
+
+The parent usually has a different document type. A view that casts `Umbraco.AssignedContentItem` to the page's own type fails on a new document, so check the type instead:
+
+```razor
+@if (Umbraco.AssignedContentItem is HomePage homePage)
+{
+    <h2>@homePage.Title</h2>
+}
+```
+
+A new document at the root of the content tree has no parent to use. `Umbraco.AssignedContentItem` throws there, so a block view that reads it shows an error until the document is saved.
+
+Once the document is saved, `Umbraco.AssignedContentItem` is the document itself.
+
+## Unsaved changes
+Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved. The server keeps the five most recently used sets of values for each backoffice user in memory for 20 minutes, and only that user's previews read them. If they are gone by the time a preview needs them, the backoffice sends them again.
+
+The unsaved values apply to the page and to the content that owns the block data, when it has the document's own type:
+
+- On a saved document, `Umbraco.AssignedContentItem` is the document with its unsaved values and name.
+- On a new document, `Umbraco.AssignedContentItem` is still its parent, as above. The other document of the same type that owns the block data gets the new document's name and values, and everything that hasn't been filled in yet is empty, so a preview never shows another page's values.
+
+A few values keep their saved state:
+
+- Block Grid, Block List, Single Block and Rich Text properties, since they hold blocks. On a new document they are empty. The block being previewed always uses its unsaved value, and this way editing one block doesn't re-render every other block on the page.
+- Values for segments other than the default one, and for cultures other than the one being previewed.
+- The name returned by the `Name()` extension method. Use the `Name` property to get the unsaved one.
+- Everything, when the document's values are larger than 2 MB or can't reach the server. On a new document, the other document's own values show then.
+
+A file that was just added to an upload field or image cropper may not show until the document is saved, because the preview never moves it into media storage.
+
+The values are kept in the memory of the server that received them. In a load-balanced backoffice, a preview that reaches another server renders the saved values, so use sticky sessions.
 
 ## JavaScript in previews
 Preview HTML is inserted into the back office as markup, so `<script>` tags inside your block views don't run there, and components that start up on page load (carousels, sliders, tabs, maps) never initialise. Each preview also lives inside a shadow root, so `document.querySelector` can't see it.
