@@ -84,6 +84,7 @@ describe('sanitizePreviewMarkup', () => {
         'https://www.youtube.com.evil.example/embed/x',
         'https://www.youtube.com/redirect?q=x',
         'https://www.google.com/url?q=x',
+        'https://www.google.com/maps/embedded',
         'http://www.youtube.com/embed/x',
         '//evil.example/embed/',
     ]) {
@@ -91,6 +92,7 @@ describe('sanitizePreviewMarkup', () => {
             const sandbox = parse(`<iframe src="${src}"></iframe>`).querySelector('iframe')!.getAttribute('sandbox');
             expect(sandbox).to.contain('allow-scripts');
             expect(sandbox).not.to.contain('allow-same-origin');
+            expect(sandbox).not.to.contain('escape-sandbox');
         });
     }
 
@@ -129,6 +131,16 @@ describe('sanitizePreviewMarkup', () => {
                 expect(use.hasAttribute('xlink:href')).to.equal(false);
             }
         }
+    });
+
+    it('keeps range queries working', () => {
+        const css = '@media (width <= 600px){.a{color:red}} @media (400px < width){.a{color:red}} @media (width<600px){.a{color:red}}';
+        const style = parse(`<style>${css}</style>`).querySelector('style')!;
+        document.head.append(style);
+        const conditions = [...style.sheet!.cssRules].map((rule) => (rule as CSSMediaRule).conditionText);
+        style.remove();
+
+        expect(conditions).to.deep.equal(['(width <= 600px)', '(400px < width)', '(width < 600px)']);
     });
 
     it('keeps styles whose text contains a tag', () => {

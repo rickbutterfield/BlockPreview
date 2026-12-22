@@ -16,7 +16,10 @@ const ALLOWED_BACKOFFICE_ELEMENTS = ['umb-block-grid-areas-container', 'umb-bloc
  * Sandbox for iframes in a preview. Embeds (videos, maps) keep working, but they can
  * never navigate the back office itself, because `allow-top-navigation` is left out.
  */
-const IFRAME_SANDBOX = ['allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox', 'allow-presentation'];
+const IFRAME_SANDBOX = ['allow-scripts', 'allow-popups', 'allow-presentation'];
+
+/** What a known embed gets on top: its own origin, and normal pages for links such as "Watch on YouTube". */
+const KNOWN_EMBED_SANDBOX = ['allow-same-origin', 'allow-popups-to-escape-sandbox'];
 
 /**
  * Embeds that don't work without their own origin, because their players need cookies or storage.
@@ -24,11 +27,12 @@ const IFRAME_SANDBOX = ['allow-scripts', 'allow-popups', 'allow-popups-to-escape
  * isn't enough to trust it: it can redirect to a file on the back office's own origin (such as an
  * SVG in the media library) and script the back office from there.
  */
-const SAME_ORIGIN_EMBEDS = [
+const KNOWN_EMBEDS = [
     'https://www.youtube.com/embed/',
     'https://www.youtube-nocookie.com/embed/',
     'https://player.vimeo.com/video/',
-    'https://www.google.com/maps/embed',
+    'https://www.google.com/maps/embed?',
+    'https://www.google.com/maps/embed/',
 ];
 
 /**
@@ -47,9 +51,11 @@ purifier.addHook('uponSanitizeAttribute', (node, data) => {
 
 purifier.addHook('beforeSanitizeElements', (node) => {
     // DOMPurify drops a whole <style> element when its text looks like it holds a tag, which an inline
-    // SVG data URI or a comment does. Write the character as a CSS escape, which means the same in CSS.
-    if (node instanceof HTMLStyleElement && node.textContent?.includes('<')) {
-        node.textContent = node.textContent.replace(/</g, '\\3C ');
+    // SVG data URI or a comment does. Write that character as a CSS escape, which means the same in a
+    // string, URL or comment. As an operator, in `(width<600px)`, it only needs a space.
+    if (node instanceof HTMLStyleElement && node.textContent) {
+        const css = node.textContent.replace(/<(?=\d)/g, '< ').replace(/<(?=[/\w!])/g, '\\3C ');
+        if (css !== node.textContent) node.textContent = css;
     }
 });
 
@@ -66,7 +72,7 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
 
     if (node.nodeName !== 'IFRAME') return;
 
-    const allowed = needsOwnOrigin(element.getAttribute('src')) ? [...IFRAME_SANDBOX, 'allow-same-origin'] : IFRAME_SANDBOX;
+    const allowed = isKnownEmbed(element.getAttribute('src')) ? [...IFRAME_SANDBOX, ...KNOWN_EMBED_SANDBOX] : IFRAME_SANDBOX;
     // A sandbox set in the block view can only make this stricter.
     const authored = element.getAttribute('sandbox')?.toLowerCase().split(/\s+/);
     element.setAttribute('sandbox', allowed.filter((token) => !authored || authored.includes(token)).join(' '));
@@ -80,11 +86,11 @@ function isSameOrigin(url: string): boolean {
     }
 }
 
-function needsOwnOrigin(src: string | null): boolean {
+function isKnownEmbed(src: string | null): boolean {
     if (!src) return false;
     try {
         const { href } = new URL(src, window.location.href);
-        return SAME_ORIGIN_EMBEDS.some((embed) => href.startsWith(embed));
+        return KNOWN_EMBEDS.some((embed) => href.startsWith(embed));
     } catch {
         return false;
     }
