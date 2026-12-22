@@ -6,8 +6,6 @@ on:
   push:
     tags:
       - "release-*"
-    branches:
-      - "release/*"
   workflow_dispatch:
 
 jobs:
@@ -53,6 +51,14 @@ jobs:
       run: |
         npm ci
         npm run build
+
+    - name: Install Playwright browser (for frontend tests)
+      working-directory: src/Umbraco.Community.BlockPreview.UI
+      run: npx playwright install chromium
+
+    - name: Run frontend tests
+      working-directory: src/Umbraco.Community.BlockPreview.UI
+      run: npm test
 
     - name: Build project
       run: dotnet build src\Umbraco.Community.BlockPreview\Umbraco.Community.BlockPreview.csproj --configuration Release

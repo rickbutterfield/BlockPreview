@@ -1,0 +1,14 @@
+{
+  "name": "umbraco-community-blockpreview-repo",
+  "private": true,
+  "description": "Repository tooling only: checks commit messages. The backoffice UI has its own package.json.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-git-hooks.mjs"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0"
+  }
+}

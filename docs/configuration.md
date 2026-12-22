@@ -214,6 +214,14 @@ Or in `appsettings.json`:
 - You can specify different stylesheets for Block Grid, Block List, and Rich Text editors
 - Duplicate stylesheet paths are automatically filtered out
 
+### Media queries and the preview width
+
+The preview renders your block's HTML inside the backoffice, in a column that is usually narrower than your live page. Media queries in your stylesheets still follow the width of the **browser window**, not of that column. A rule such as `@media (min-width: 1024px)` (or Tailwind's `lg:`) therefore applies in the preview as if the block had the whole window to itself, while the block's content wraps onto more lines than it does on the live site. Combined with a fixed `max-height` or `overflow: hidden`, this can clip the bottom of a block in the preview.
+
+To keep the preview consistent with the live site you can:
+- **Use container queries.** Give a wrapper element in your block's view `container-type: inline-size`, and write the layout rules inside it with `@container`, so they follow the width of the space the block is actually in.
+- **Loosen the limits for the preview only.** Stylesheets listed in `Stylesheets` are applied in the order they are listed, and only in block previews. A small extra stylesheet listed after your site's styles can reset `max-height` and `overflow` for blocks in the preview. Alternatively, add a class in your view when `Context.Request.IsBlockPreviewRequest()` is true (see the [Usage Guide](usage.md)) and target that class from your stylesheet.
+
 ### Migrating from Stylesheet (deprecated)
 
 The single `Stylesheet` property is deprecated. Migrate to `Stylesheets`:
@@ -288,3 +296,37 @@ Alternatively, you can use the `ViewLocations` configuration option to specify c
   }
 }
 ```
+
+## Runtime mode and Production deployments
+
+BlockPreview renders your block views through the standard ASP.NET Core Razor view engine. For a view to render, it must be available to that engine in one of two ways:
+
+- **Runtime compilation** — the `.cshtml` is compiled on demand from disk, or
+- **Precompilation** — the view is compiled into an assembly at build/publish time.
+
+Umbraco only enables Razor **runtime compilation** in the `BackofficeDevelopment` runtime mode (the default for local development). In `Development` and `Production` runtime modes it is switched off.
+
+This means that when you deploy with:
+
+```json
+{
+  "Umbraco": {
+    "CMS": {
+      "Runtime": { "Mode": "Production" }
+    }
+  }
+}
+```
+
+your Razor views **must be precompiled**, otherwise nothing can render — this affects your whole site (front-end templates included), not just block previews. Enable precompilation in your web project:
+
+```xml
+<PropertyGroup>
+  <RazorCompileOnBuild>true</RazorCompileOnBuild>
+  <RazorCompileOnPublish>true</RazorCompileOnPublish>
+</PropertyGroup>
+```
+
+> The default Umbraco project template ships with `RazorCompileOnBuild` set to `false` (it relies on runtime compilation). If you switch to `Production` runtime mode without enabling precompilation, block previews will report *"view not found"* — as will your front-end.
+
+With precompilation enabled, BlockPreview resolves the compiled views whether or not the source `.cshtml` files are deployed alongside the app, so a lean publish (`.cshtml` files excluded) works correctly.

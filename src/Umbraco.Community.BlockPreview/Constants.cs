@@ -63,6 +63,17 @@
         }
 
         /// <summary>
+        /// Response headers.
+        /// </summary>
+        internal static class Headers
+        {
+            /// <summary>
+            /// Set on a preview when the server no longer has the unsaved document values it was asked to use.
+            /// </summary>
+            public const string DocumentValuesMissing = "Block-Preview-Document-Values-Missing";
+        }
+
+        /// <summary>
         /// Error message templates.
         /// </summary>
         public static partial class ErrorMessages
@@ -162,6 +173,11 @@
             /// Cache key template for content.
             /// </summary>
             public const string Content = "BlockPreview_Content_{0}";
+
+            /// <summary>
+            /// Cache key template for the unsaved document values a backoffice user's editor sent, per user.
+            /// </summary>
+            internal const string DocumentValues = "BlockPreview_DocumentValues_{0}";
             
             /// <summary>
             /// Cache key for generated models.
@@ -171,7 +187,7 @@
             /// <summary>
             /// Cache key template for block type.
             /// </summary>
-            [Obsolete("No longer used. Block types are now resolved via IPublishedModelFactory.")]
+            [Obsolete("No longer used. Block types are now resolved via IPublishedModelFactory. Scheduled for removal in v7.")]
             public const string BlockType = "BlockPreview_BlockType_{0}";
 
             /// <summary>
