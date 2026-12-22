@@ -10,12 +10,24 @@ namespace Umbraco.Community.BlockPreview.Helpers
         /// <summary>
         /// Elements that are removed entirely because they have no place in a preview.
         /// </summary>
-        private static readonly string[] RemovedElements = ["script", "base", "meta"];
+        private static readonly string[] RemovedElements = ["script", "base", "meta", "noscript", "xmp", "noembed", "noframes", "plaintext"];
+
+        /// <summary>
+        /// Elements whose content the browser reads as raw text but this parser reads as markup.
+        /// Their children have no use in a preview, and could hide an element from <see cref="RemoveActiveContent"/>
+        /// that the browser then sees after the element's closing tag.
+        /// </summary>
+        private static readonly string[] RawTextElements = ["iframe"];
 
         /// <summary>
         /// Attributes that can hold a URL the browser may navigate to or load.
         /// </summary>
         private static readonly string[] UrlAttributes = ["href", "xlink:href", "src", "action", "formaction", "data"];
+
+        /// <summary>
+        /// Marks an element in a block view as a component that handles its own clicks in the back office.
+        /// </summary>
+        private const string InteractiveAttribute = "data-block-preview-interactive";
 
         /// <summary>
         /// SVG animation elements that can change another attribute's value.
@@ -45,12 +57,16 @@ namespace Umbraco.Community.BlockPreview.Helpers
                 foreach (var link in links)
                 {
                     link.SetAttributeValue("href", "javascript:;");
-                    link.SetAttributeValue("data-block-preview-link", "true");
+
+                    // A link in an interactive component belongs to that component, so it doesn't open the block editor.
+                    if (!link.AncestorsAndSelf().Any(element => element.Attributes.Contains(InteractiveAttribute)))
+                        link.SetAttributeValue("data-block-preview-link", "true");
                 }
             }
 
-            // disable forms so they can't be submitted via tab
-            var formElements = content.DocumentNode.SelectNodes("//input | //textarea | //select | //button");
+            // Disable form controls so they can't be used by accident. A browser sends no clicks to a disabled control,
+            // so those in a component that opted in to clicks stay enabled. The back office cancels any form submit.
+            var formElements = content.DocumentNode.SelectNodes($"(//input | //textarea | //select | //button)[not(ancestor-or-self::*[@{InteractiveAttribute}])]");
             if (formElements != null)
             {
                 foreach (var formElement in formElements)
@@ -71,11 +87,14 @@ namespace Umbraco.Community.BlockPreview.Helpers
 
                 var name = node.Name.ToLowerInvariant();
 
-                if (RemovedElements.Contains(name) || IsUnsafeSvgAnimation(node, name))
+                if (RemovedElements.Contains(name) || IsUnsafeSvgAnimation(node, name) || IsForeignStyle(node, name))
                 {
                     node.Remove();
                     continue;
                 }
+
+                if (RawTextElements.Contains(name))
+                    node.RemoveAllChildren();
 
                 foreach (var attribute in node.Attributes.ToList())
                 {
@@ -94,6 +113,13 @@ namespace Umbraco.Community.BlockPreview.Helpers
                 }
             }
         }
+
+        /// <summary>
+        /// A <c>style</c> element inside SVG or MathML holds markup for the browser, not CSS text,
+        /// so this parser and the browser disagree about where it ends. Plain CSS reads the same in both.
+        /// </summary>
+        private static bool IsForeignStyle(HtmlNode node, string name) =>
+            name == "style" && node.InnerHtml.Contains('<') && node.Ancestors().Any(a => a.Name.Equals("svg", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("math", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsUnsafeSvgAnimation(HtmlNode node, string name)
         {
