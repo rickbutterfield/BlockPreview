@@ -133,6 +133,29 @@ public class BlockPreviewApiControllerTests
         Assert.That(GetPreviewContent(controller, NodeKey, Guid.Empty).Page, Is.SameAs(page));
     }
 
+    // A request can name both. The parent stands in for the page, and the element's key still stays out of the cache.
+    [Test]
+    public void GetPreviewContent_LibraryElementWithAParent_LooksUpOnlyTheParent()
+    {
+        var parentKey = Guid.NewGuid();
+        var parent = Mock.Of<IPublishedContent>();
+        var contentCache = new Mock<IPublishedContentCache>();
+        contentCache.Setup(c => c.GetById(true, parentKey)).Returns(parent);
+        var umbracoContext = new Mock<IUmbracoContext>();
+        umbracoContext.SetupGet(c => c.Content).Returns(contentCache.Object);
+        IUmbracoContext? contextOut = umbracoContext.Object;
+        var contextAccessor = new Mock<IUmbracoContextAccessor>();
+        contextAccessor.Setup(a => a.TryGetUmbracoContext(out contextOut)).Returns(true);
+        var ownerType = Mock.Of<IPublishedContentType>(t => t.IsElement == true);
+        var contentTypeCache = Mock.Of<IPublishedContentTypeCache>(c => c.Get(PublishedItemType.Content, OwnerTypeKey) == ownerType);
+        var entityService = Mock.Of<IEntityService>(s => s.Get(NodeKey, UmbracoObjectTypes.Element) == Mock.Of<IEntitySlim>());
+
+        var controller = CreateController(contextAccessor.Object, contentTypeCache, entityService);
+
+        Assert.That(GetPreviewContent(controller, NodeKey, OwnerTypeKey, parentKey).Page, Is.SameAs(parent));
+        contentCache.Verify(c => c.GetById(It.IsAny<bool>(), NodeKey), Times.Never);
+    }
+
     // The controller has a long constructor and no seam, so create it uninitialized and set only the fields that
     // GetPreviewContent reads. The scope provider is a mock that returns mocks, so a call that falls through to the
     // document cache fallback gets a scope; the runtime cache mock never runs the factory, so it returns null.

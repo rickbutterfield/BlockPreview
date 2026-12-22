@@ -92,4 +92,18 @@ describe('interactive components in a rich text preview', () => {
         fire(root.querySelector('h1')!, 'keydown');
         expect(reached).to.deep.equal(['mousedown', 'keydown']);
     });
+
+    it('does not take the editor\'s "select the whole block", which would move focus to the editor on a press', async () => {
+        const { root } = await createPreview();
+        const host = (root.getRootNode() as ShadowRoot).host as HTMLElement;
+        host.style.userSelect = 'all';
+        expect(getComputedStyle(root.querySelector('h1')!).userSelect).to.equal('all');
+        expect(getComputedStyle(root.querySelector('button')!).userSelect).to.equal('text');
+
+        // A view's own rule still wins, such as a carousel that turns selecting off while dragging.
+        const own = document.createElement('style');
+        own.textContent = 'div { user-select: none }';
+        root.append(own);
+        expect(getComputedStyle(root.querySelector('button')!).userSelect).to.equal('none');
+    });
 });
