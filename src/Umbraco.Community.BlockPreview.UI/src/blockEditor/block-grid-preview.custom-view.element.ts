@@ -22,6 +22,7 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
 
     protected _blockContext: BlockGridContext = {
         unique: "",
+        parentUnique: "",
         documentTypeUnique: "",
         contentUdi: "",
         layoutKey: "",
@@ -77,6 +78,9 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
             this.consumeContext(UMB_CONTENT_WORKSPACE_CONTEXT, (context) => {
                 if (!context) return;
 
+                this.observeIsNewDocument(context.isNew);
+
+                this.observeDocumentValues(context);
                 this.observe(
                     observeMultiple([context.unique, context.structure.contentTypeUniques]),
                     async ([unique, contentTypeUniques]) => {
@@ -240,6 +244,8 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
             {
                 blockEditorAlias: this._blockContext.blockEditorAlias,
                 nodeKey: this._blockContext.unique,
+                parentKey: this._blockContext.parentUnique || undefined,
+                documentValuesKey: this._blockContext.documentValuesKey,
                 contentElementAlias: this._blockContext.contentElementTypeAlias,
                 documentTypeUnique: this._blockContext.documentTypeUnique,
                 contentUdi: this._blockContext.contentUdi,
