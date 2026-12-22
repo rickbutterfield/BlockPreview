@@ -10,7 +10,14 @@ namespace Umbraco.Community.BlockPreview.Helpers
         /// <summary>
         /// Elements that are removed entirely because they have no place in a preview.
         /// </summary>
-        private static readonly string[] RemovedElements = ["script", "base", "meta"];
+        private static readonly string[] RemovedElements = ["script", "base", "meta", "noscript", "xmp", "noembed", "noframes", "plaintext"];
+
+        /// <summary>
+        /// Elements whose content the browser reads as raw text but this parser reads as markup.
+        /// Their children have no use in a preview, and could hide an element from <see cref="RemoveActiveContent"/>
+        /// that the browser then sees after the element's closing tag.
+        /// </summary>
+        private static readonly string[] RawTextElements = ["iframe"];
 
         /// <summary>
         /// Attributes that can hold a URL the browser may navigate to or load.
@@ -80,11 +87,14 @@ namespace Umbraco.Community.BlockPreview.Helpers
 
                 var name = node.Name.ToLowerInvariant();
 
-                if (RemovedElements.Contains(name) || IsUnsafeSvgAnimation(node, name))
+                if (RemovedElements.Contains(name) || IsUnsafeSvgAnimation(node, name) || IsForeignStyle(node, name))
                 {
                     node.Remove();
                     continue;
                 }
+
+                if (RawTextElements.Contains(name))
+                    node.RemoveAllChildren();
 
                 foreach (var attribute in node.Attributes.ToList())
                 {
@@ -103,6 +113,13 @@ namespace Umbraco.Community.BlockPreview.Helpers
                 }
             }
         }
+
+        /// <summary>
+        /// A <c>style</c> element inside SVG or MathML holds markup for the browser, not CSS text,
+        /// so this parser and the browser disagree about where it ends. Plain CSS reads the same in both.
+        /// </summary>
+        private static bool IsForeignStyle(HtmlNode node, string name) =>
+            name == "style" && node.InnerHtml.Contains('<') && node.Ancestors().Any(a => a.Name.Equals("svg", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("math", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsUnsafeSvgAnimation(HtmlNode node, string name)
         {

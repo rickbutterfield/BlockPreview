@@ -1,5 +1,6 @@
 ﻿using Asp.Versioning;
 using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
@@ -7,16 +8,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Infrastructure.HybridCache;
 using Umbraco.Cms.Infrastructure.Scoping;
+using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Community.BlockPreview.Enums;
 using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
@@ -204,6 +208,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 {
                     IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
 
+                    if (isActualContent && !await CanBrowseAsync(content!))
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
                     string? currentCulture = await GetCurrentCulture(culture, content);
 
                     await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
@@ -265,6 +272,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 {
                     IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
 
+                    if (isActualContent && !await CanBrowseAsync(content!))
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
                     string? currentCulture = await GetCurrentCulture(culture, content);
 
                     await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
@@ -319,6 +329,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 try
                 {
                     IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+                    if (isActualContent && !await CanBrowseAsync(content!))
+                        return StatusCode(StatusCodes.Status403Forbidden);
 
                     string? currentCulture = await GetCurrentCulture(culture, content);
 
@@ -381,6 +394,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 {
                     IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
 
+                    if (isActualContent && !await CanBrowseAsync(content!))
+                        return StatusCode(StatusCodes.Status403Forbidden);
+
                     string? currentCulture = await GetCurrentCulture(culture, content);
 
                     await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
@@ -419,7 +435,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -506,7 +525,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -533,7 +555,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -555,7 +580,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -582,7 +610,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -604,7 +635,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -631,7 +665,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique);
+            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
+
+            if (isActualContent && !await CanBrowseAsync(content!))
+                return StatusCode(StatusCodes.Status403Forbidden);
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -642,6 +679,31 @@ namespace Umbraco.Community.BlockPreview.Controllers
         #endregion
 
         #region Private
+        /// <summary>
+        /// Checks that the current user may browse the document a preview is rendered for.
+        /// </summary>
+        /// <remarks>
+        /// The base controller only requires back office access. Without this check any back office
+        /// user could render a document's draft through a block view, including documents outside
+        /// their start nodes or that they have no browse permission on.
+        /// This only covers a <c>nodeKey</c> that resolves to a document. The fallback for an unsaved
+        /// document (the first document of the same type) is not checked, because block conversion needs
+        /// an owner and there is no other to give it. Replacing that fallback is tracked in #370.
+        /// </remarks>
+        private async Task<bool> CanBrowseAsync(IPublishedContent content)
+        {
+            // Resolved per request on purpose: taking it in the constructor would change the
+            // public constructor and need the obsolete-constructor pattern (see CLAUDE.md).
+            var authorizationService = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
+
+            AuthorizationResult result = await authorizationService.AuthorizeAsync(
+                User,
+                ContentPermissionResource.WithKeys(ActionBrowse.ActionLetter, content.Key),
+                AuthorizationPolicies.ContentPermissionByResource);
+
+            return result.Succeeded;
+        }
+
         private bool CheckGeneratedModelsExist()
         {
             return _runtimeCache.GetCacheItem(Constants.CacheKeys.GeneratedModels, () =>
@@ -686,11 +748,6 @@ namespace Umbraco.Community.BlockPreview.Controllers
                 requestBuilder.SetPublishedContent(content);
 
             context.PublishedRequest = requestBuilder.Build();
-        }
-
-        private IPublishedContent? GetPublishedContent(Guid? nodeKey = default, Guid? documentTypeUnique = default)
-        {
-            return GetPublishedContent(nodeKey, documentTypeUnique, out _);
         }
 
         private IPublishedContent? GetPublishedContent(Guid? nodeKey, Guid? documentTypeUnique, out bool isActualContent)
