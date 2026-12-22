@@ -293,6 +293,30 @@ describe('BlockPreviewBaseElement click opt-out', () => {
         }
     });
 
+    it('looks at the innermost control when controls are wrapped in one another', async () => {
+        const el = await createPreview(interactive(
+            '<label class="text">Email <input type="email"></label>' +
+            '<label class="tick">Agree <input type="checkbox"></label>' +
+            '<label class="empty">Nothing</label>' +
+            '<details><summary><button>Buy</button></summary></details>'));
+        const root = el.shadowRoot!;
+        const prevented = (selector: string) => {
+            const events: Event[] = [];
+            const listen = (e: Event) => events.push(e);
+            root.addEventListener('click', listen, true);
+            clickAndRoute(root.querySelector(selector)!);
+            root.removeEventListener('click', listen, true);
+            return events.map((e) => e.defaultPrevented);
+        };
+
+        expect(prevented('.text input'), 'field').to.deep.equal([true]);
+        expect(prevented('.text'), 'label, then its field').to.deep.equal([false, true]);
+        expect(prevented('.empty'), 'label without a control').to.deep.equal([true]);
+        expect(prevented('summary button'), 'button in a summary').to.deep.equal([true]);
+        clickAndRoute(root.querySelector('.tick')!);
+        expect(root.querySelector<HTMLInputElement>('.tick input')!.checked).to.equal(true);
+    });
+
     it('accepts the second mouse click a label sends to its checkbox', async () => {
         const el = await createPreview(interactive('<input type="checkbox">'));
         const box = el.shadowRoot!.querySelector('input')!;

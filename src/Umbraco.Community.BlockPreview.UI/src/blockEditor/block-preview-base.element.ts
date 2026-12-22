@@ -22,6 +22,14 @@ const BLOCK_ACTION_ELEMENTS = ['UUI-ACTION-BAR', 'UMB-BLOCK-ACTION', 'UMB-BLOCK-
  */
 const TOGGLE_CONTROLS = 'summary, label, input[type="checkbox"], input[type="radio"]';
 
+/** Whether the browser answers a click with the clicked control's own toggle rather than the anchor around it. */
+function clickToggles(path: Element[]): boolean {
+    // Only the innermost control counts: a text field wrapped in a label doesn't toggle.
+    const control = path.find(x => x.matches('a, button, input, select, textarea, summary, label'));
+    if (!control?.matches(TOGGLE_CONTROLS)) return false;
+    return !(control instanceof HTMLLabelElement) || !!control.control;
+}
+
 /**
  * Decides whether a click should cancel the preview anchor's navigation.
  *
@@ -507,7 +515,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             // default was prevented, so the click has to stop here. The component's own handlers
             // sit inside the anchor and have already run.
             event.stopPropagation();
-            if (!insideOwnAnchor.some(x => x.matches(TOGGLE_CONTROLS))) {
+            if (!clickToggles(insideOwnAnchor)) {
                 event.preventDefault();
             }
             return;
