@@ -752,6 +752,14 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                 border-color: var(--uui-color-interactive-emphasis, #3544b1);
             }
 
+            /* The rich text editor sets "user-select: all" on its blocks, so pressing a control selects the whole
+               block and focus jumps to the editor, where the next key would replace the block.
+               ":where" lets any rule of the view's own win. */
+            :where([data-block-preview-interactive]) {
+                -webkit-user-select: text;
+                user-select: text;
+            }
+
             .preview-alert {
                 background-color: var(--uui-color-danger, #f0ac00);
                 border: 1px solid transparent;
