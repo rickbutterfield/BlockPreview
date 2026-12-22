@@ -7,7 +7,7 @@ import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockPreviewService } from '../api';
 import { BlockListPreviewCustomView } from './block-list-preview.custom-view.element';
 import { DocumentValuesPayload, DocumentValuesSync } from './document-values';
-import { DOCUMENT_VALUES_RENDER_DELAY } from './block-preview-base.element';
+import { PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 
 /**
  * Previews render with the editor's unsaved document values, which the server overlays on the
@@ -155,12 +155,26 @@ describe('block list preview with unsaved document values', () => {
         values.setValue([title('Two'), blocks(1)]);
         values.setValue([title('Three'), blocks(1)]);
 
-        const reRendered = await waitForCondition(() => previewQueries.length > 1, DOCUMENT_VALUES_RENDER_DELAY + 1000);
+        const reRendered = await waitForCondition(() => previewQueries.length > 1, PREVIEW_REFRESH_DEBOUNCE_MS + 1000);
 
         expect(reRendered).to.be.true;
         expect(previewQueries).to.have.length(2);
         expect(previewQueries[1].documentValuesKey).to.equal('key-2');
         expect(stored[1].values[0].value).to.equal('Three');
+    });
+
+    it('still renders new values when the block is moved before the editor pauses', async () => {
+        const values = new UmbArrayState<Value>([title('One'), blocks(1)], (x) => x.alias);
+        await mount(values);
+        await waitForCondition(() => previewQueries.length > 0);
+        const preview = root.querySelector(previewTag)!;
+
+        values.setValue([title('Two'), blocks(1)]);
+        preview.remove();
+        root.appendChild(preview);
+
+        expect(await waitForCondition(() => previewQueries.some((query) => query.documentValuesKey === 'key-2'))).to.be.true;
+        expect(stored[1].values[0].value).to.equal('Two');
     });
 
     it('does not render again when only a block editor value changes', async () => {
@@ -170,7 +184,7 @@ describe('block list preview with unsaved document values', () => {
 
         values.setValue([title('One'), blocks(2)]);
 
-        const reRendered = await waitForCondition(() => previewQueries.length > 1, DOCUMENT_VALUES_RENDER_DELAY + 300);
+        const reRendered = await waitForCondition(() => previewQueries.length > 1, PREVIEW_REFRESH_DEBOUNCE_MS + 300);
 
         expect(reRendered, `expected a single preview request, got ${previewQueries.length}`).to.be.false;
     });

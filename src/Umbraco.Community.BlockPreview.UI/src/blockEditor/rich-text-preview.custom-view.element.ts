@@ -1,4 +1,5 @@
 import { BlockPreviewBaseElement } from './block-preview-base.element';
+import { EDITOR_DRAG_EVENTS, EDITOR_EVENTS } from './rich-text-editor-events';
 import { BlockContext } from './types';
 import { PreviewDataSource } from '../repository';
 import { customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
@@ -16,7 +17,30 @@ export class RichTextPreviewCustomView extends BlockPreviewBaseElement<BlockCont
     constructor() {
         super();
         this.#previewDataSource = new PreviewDataSource(this);
+        [...EDITOR_EVENTS, ...EDITOR_DRAG_EVENTS].forEach((type) => this.addEventListener(type, this.#keepFromEditor));
     }
+
+    /**
+     * Keeps events in an interactive component away from the rich text editor around this block.
+     * It would select the block on mousedown, and the next key pressed would then delete it.
+     */
+    #keepFromEditor = (event: Event) => {
+        const path = event.composedPath();
+        const inside = path.slice(0, path.indexOf(this)).filter((x) => x instanceof Element) as Element[];
+        if (!inside.some((x) => x.hasAttribute('data-block-preview-interactive'))) return;
+        // Text can be dragged out of and into a field. Dragging anything else still moves the block.
+        if (EDITOR_DRAG_EVENTS.includes(event.type) && !inside[0].matches('input, textarea')) return;
+
+        // Files go to the editor, which uploads them. Left to a field, the browser may open the file instead.
+        if (event instanceof DragEvent && event.dataTransfer?.types.includes('Files')) return;
+
+        event.stopPropagation();
+
+        // The back office listens on window for its shortcuts, such as save. Pass those on, past the editor.
+        if (event instanceof KeyboardEvent && event.type === 'keydown' && (event.ctrlKey || event.metaKey || event.altKey)) {
+            if (!window.dispatchEvent(new KeyboardEvent('keydown', event))) event.preventDefault();
+        }
+    };
 
     protected _blockContext: BlockContext = {
         unique: '',

@@ -6,7 +6,10 @@ import { UMB_PARENT_ENTITY_CONTEXT, type UmbEntityModel } from '@umbraco-cms/bac
 import { UMB_BLOCK_LIST_ENTRY_CONTEXT, UMB_BLOCK_LIST_MANAGER_CONTEXT } from '@umbraco-cms/backoffice/block-list';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockPreviewService } from '../api';
+import { BlockGridPreviewCustomView } from './block-grid-preview.custom-view.element';
 import { BlockListPreviewCustomView } from './block-list-preview.custom-view.element';
+import { BlockSinglePreviewCustomView } from './block-single-preview.custom-view.element';
+import { RichTextPreviewCustomView } from './rich-text-preview.custom-view.element';
 
 /**
  * A document that has not been saved yet does not exist on the server, so the server
@@ -168,4 +171,36 @@ describe('block list preview of an unsaved document', () => {
 
         expect(reRendered, `expected a single preview request, got ${previewQueries.length}`).to.be.false;
     });
+});
+
+describe('parent key on each preview endpoint', () => {
+    const service = BlockPreviewService as unknown as Record<string, unknown>;
+
+    for (const [method, view] of [
+        ['previewGridBlock', BlockGridPreviewCustomView],
+        ['previewListBlock', BlockListPreviewCustomView],
+        ['previewSingleBlock', BlockSinglePreviewCustomView],
+        ['previewRichTextMarkup', RichTextPreviewCustomView],
+    ] as const) {
+        it(`${method} gets the parent key, and leaves it out at the content root`, async () => {
+            const original = service[method];
+            const sent: (string | undefined)[] = [];
+            service[method] = (options: { query: { parentKey?: string } }) => {
+                sent.push(options.query.parentKey);
+                return Promise.resolve({ data: '' });
+            };
+
+            try {
+                const element = new view() as any;
+                for (const parentUnique of [PARENT_KEY, '']) {
+                    element._blockContext.parentUnique = parentUnique;
+                    await element.callPreviewApi();
+                }
+            } finally {
+                service[method] = original;
+            }
+
+            expect(sent).to.deep.equal([PARENT_KEY, undefined]);
+        });
+    }
 });
