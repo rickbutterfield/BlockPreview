@@ -104,7 +104,7 @@ function isKnownEmbed(src: string | null): boolean {
  * example inside `<xmp>`, `<noembed>` or an SVG `<style>`) could slip an event handler
  * past the server. Sanitising here, with the browser's own parser, closes that gap.
  * @param {string} markup The markup returned by the preview endpoint.
- * @returns {string} Markup that is safe to render with `unsafeHTML`.
+ * @returns {string} Markup that is safe to morph into the preview.
  */
 export function sanitizePreviewMarkup(markup: string): string {
     if (!markup) return markup;
