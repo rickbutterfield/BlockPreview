@@ -75,6 +75,7 @@ namespace Umbraco.Community.BlockPreview
             builder.Services.TryAddScoped<IBlockPreviewResponseEnricher, NoopBlockPreviewResponseEnricher>();
 
             builder.Services.TryAddScoped<ContextCultureService>();
+            builder.Services.TryAddScoped<PreviewDocumentValuesService>();
 
             builder.Services.ConfigureOptions<BlockViewEngineOptionsSetup>();
         }
