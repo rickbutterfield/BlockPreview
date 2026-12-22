@@ -200,6 +200,24 @@ describe('morphPreviewMarkup edge cases', () => {
         host.remove();
     });
 
+    it('replaces instead of morphing when an id\'d element\'s wrapper changes tag', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const target = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+        target.innerHTML = '<section><div id="a">a</div></section>';
+        const appended: Node[] = [];
+        const observer = new MutationObserver((records) => records.forEach((r) => appended.push(...r.addedNodes)));
+        observer.observe(document.documentElement, { childList: true });
+
+        morphPreviewMarkup(target, '<article><div id="a">a</div></article>');
+
+        observer.takeRecords().forEach((r) => appended.push(...r.addedNodes));
+        observer.disconnect();
+        expect(appended.length).to.equal(0);
+        expect(target.querySelector('article > #a')).to.not.equal(null);
+        host.remove();
+    });
+
     it('still morphs when the ids are unchanged', () => {
         const target = document.createElement('div');
         target.innerHTML = '<div id="a"><span>1</span></div>';
