@@ -3,7 +3,7 @@ import type BlockPreviewContext from '../context/block-preview.context';
 import { BlockPreviewBaseElement } from './block-preview-base.element';
 import { morphPreviewMarkup } from './preview-morph';
 import { BLOCK_PREVIEW_BEFORE_RENDER_EVENT, BLOCK_PREVIEW_RENDERED_EVENT } from './preview-rendered-event';
-import type { BlockPreviewRenderedEvent, BlockPreviewRenderedEventDetail } from './preview-rendered-event';
+import type { BlockPreviewEvent, BlockPreviewEventDetail } from './preview-rendered-event';
 import { PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 import type { BlockContext } from './types';
 
@@ -449,8 +449,8 @@ describe('BlockPreviewBaseElement render events', () => {
     it('describes the block in the event detail', async () => {
         const el = await createPreview(['<p>one</p>', '<p>two</p>']);
         el.contentKey = 'block-key';
-        let detail: BlockPreviewRenderedEventDetail | undefined;
-        el.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, (e) => { detail = (e as BlockPreviewRenderedEvent).detail; });
+        let detail: BlockPreviewEventDetail | undefined;
+        el.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, (e) => { detail = (e as BlockPreviewEvent).detail; });
 
         await el.render_();
         await el.updateComplete;
@@ -469,7 +469,7 @@ describe('BlockPreviewBaseElement render events', () => {
         const log = record(el);
         let stillThere = false;
         el.addEventListener(BLOCK_PREVIEW_BEFORE_RENDER_EVENT, (e) => {
-            stillThere = !!(e as BlockPreviewRenderedEvent).detail.root.querySelector('.one')?.isConnected;
+            stillThere = !!(e as BlockPreviewEvent).detail.root.querySelector('.one')?.isConnected;
         });
 
         el.fail = true;
@@ -506,5 +506,59 @@ describe('BlockPreviewBaseElement render events', () => {
 
         expect(log).to.deep.equal(['before', 'rendered']);
         expect(el.shadowRoot!.adoptedStyleSheets.filter((sheet) => sheet.cssRules.length === 0)).to.have.length(1);
+    });
+
+    it('fires the pair once, with the preview on the page, when the block is moved', async () => {
+        const el = await createPreview(['<p>one</p>']);
+        const log = record(el);
+        const parent = el.parentElement!;
+        const connected: boolean[] = [];
+        el.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, (e) => connected.push((e as BlockPreviewEvent).detail.root.isConnected));
+
+        // A sort can move the element more than once before it settles.
+        for (let i = 0; i < 2; i++) {
+            el.remove();
+            parent.append(el);
+        }
+        await nextTick();
+
+        expect(log).to.deep.equal(['before', 'rendered']);
+        expect(connected).to.deep.equal([true]);
+        expect(el.calls).to.equal(1);
+    });
+
+    it('announces a move, then the refresh that was waiting when it happened', async () => {
+        const el = await createPreview(['<p>one</p>', '<p>two</p>']);
+        const log = record(el);
+        el.content = { key: 'content', contentTypeKey: 'elementKey', value: 1 } as any;
+        await el.updateComplete;
+
+        const parent = el.parentElement!;
+        el.remove();
+        parent.append(el);
+        await wait(20);
+        await el.updateComplete;
+
+        expect(el.shadowRoot!.querySelector('p')!.textContent).to.equal('two');
+        expect(log).to.deep.equal(['before', 'rendered', 'before', 'rendered']);
+    });
+
+    it('fires nothing when the block is removed, or moved before it has a preview', async () => {
+        const el = await createPreview(['<p>one</p>']);
+        const log = record(el);
+        const parent = el.parentElement!;
+        el.remove();
+        parent.append(el);
+        el.remove();
+        await nextTick();
+        expect(log).to.deep.equal([]);
+
+        const empty = await fixture<TestPreview>(`<${previewTag}></${previewTag}>`);
+        const emptyLog = record(empty);
+        const emptyParent = empty.parentElement!;
+        empty.remove();
+        emptyParent.append(empty);
+        await nextTick();
+        expect(emptyLog).to.deep.equal([]);
     });
 });

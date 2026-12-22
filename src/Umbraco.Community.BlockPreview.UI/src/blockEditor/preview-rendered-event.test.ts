@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
     BLOCK_PREVIEW_BEFORE_RENDER_EVENT,
     BLOCK_PREVIEW_RENDERED_EVENT,
-    BlockPreviewRenderedEvent,
+    BlockPreviewEvent,
     dispatchBlockPreviewBeforeRender,
     dispatchBlockPreviewRendered,
 } from './preview-rendered-event';
@@ -30,8 +30,8 @@ describe('dispatchBlockPreviewRendered', () => {
         const root = document.createElement('a');
         shadow.appendChild(root);
 
-        let received: BlockPreviewRenderedEvent | undefined;
-        const listener = (e: BlockPreviewRenderedEvent) => (received = e);
+        let received: BlockPreviewEvent | undefined;
+        const listener = (e: BlockPreviewEvent) => (received = e);
         document.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, listener);
         try {
             dispatchBlockPreviewRendered(inner, detailFor(root));

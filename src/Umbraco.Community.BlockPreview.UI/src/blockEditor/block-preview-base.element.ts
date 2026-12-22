@@ -1,7 +1,7 @@
 import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
-import { BlockPreviewRenderedEventDetail, dispatchBlockPreviewBeforeRender, dispatchBlockPreviewRendered } from './preview-rendered-event';
+import { BlockPreviewEventDetail, dispatchBlockPreviewBeforeRender, dispatchBlockPreviewRendered } from './preview-rendered-event';
 import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
 import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
@@ -129,6 +129,9 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     #morphedAnchor?: Element;
     #morphedMarkup?: string;
 
+    /** A move is waiting to be announced to scripts (see #announceMovedPreview). */
+    #movePending = false;
+
     /** Subclass provides a concrete block context object with block-type-specific fields. */
     protected abstract _blockContext: TContext;
 
@@ -167,6 +170,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this.#refreshPending = false;
             this.renderBlockPreview();
         }
+        this.#announceMovedPreview();
     }
 
     override disconnectedCallback() {
@@ -242,7 +246,25 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor));
     }
 
-    #previewEventDetail(anchor: Element): BlockPreviewRenderedEventDetail {
+    /**
+     * A move, such as a drag-sort, takes the preview off the page and puts it back, and
+     * scripts may have stopped their components in between. Fire the usual pair, so one
+     * that did stop starts again and one that didn't is torn down first, not doubled up.
+     * Waits a microtask so that several moves in a row are announced once.
+     */
+    #announceMovedPreview() {
+        if (!this.#morphedAnchor || this.#movePending) return;
+        this.#movePending = true;
+        queueMicrotask(() => {
+            this.#movePending = false;
+            const anchor = this.#morphedAnchor;
+            if (!anchor?.isConnected) return;
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor));
+            dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor));
+        });
+    }
+
+    #previewEventDetail(anchor: Element): BlockPreviewEventDetail {
         return {
             root: anchor as HTMLElement,
             contentKey: this.contentKey,
