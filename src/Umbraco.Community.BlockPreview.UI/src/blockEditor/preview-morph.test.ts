@@ -1,6 +1,7 @@
 import { expect, fixture, defineCE } from '@open-wc/testing';
 import type BlockPreviewContext from '../context/block-preview.context';
 import { BlockPreviewBaseElement } from './block-preview-base.element';
+import { sanitizePreviewMarkup } from './preview-markup-sanitizer';
 import { morphPreviewMarkup } from './preview-morph';
 import { BLOCK_PREVIEW_BEFORE_RENDER_EVENT, BLOCK_PREVIEW_RENDERED_EVENT } from './preview-rendered-event';
 import type { BlockPreviewEvent, BlockPreviewEventDetail } from './preview-rendered-event';
@@ -243,6 +244,69 @@ describe('BlockPreviewBaseElement refresh across a move', () => {
         expect(el.calls).to.equal(before + 1);
         await wait(PREVIEW_REFRESH_DEBOUNCE_MS + 50);
         expect(el.calls).to.equal(before + 1);
+    });
+});
+
+describe('sanitised previews being morphed', () => {
+    it('sanitises both the first render and a refresh', async () => {
+        const el = await createPreview([
+            '<p onclick="alert(1)">one</p><umb-app></umb-app>',
+            '<p onclick="alert(2)">two</p><umb-app></umb-app>',
+        ]);
+        const anchor = anchorOf(el);
+
+        for (const text of ['one', 'two']) {
+            expect(anchor.querySelector('p')!.textContent).to.equal(text);
+            expect(anchor.querySelector('[onclick], umb-app')).to.equal(null);
+            await el.render_();
+            await el.updateComplete;
+        }
+    });
+
+    it('leaves interactive components as the server sent them', () => {
+        const markup = '<div data-block-preview-interactive=""><button type="button">Next</button><input type="checkbox" id="box"><label for="box">Tick</label>' +
+            '<details><summary>More</summary>text</details><select><option>a</option></select><textarea></textarea><a href="javascript:;">2</a>' +
+            '<a href="javascript:;" data-block-preview-link="true">Edit</a></div><button disabled="disabled">Buy</button>';
+        expect(sanitizePreviewMarkup(markup)).to.equal(markup);
+    });
+
+    const YOUTUBE = '<iframe src="https://www.youtube.com/embed/abc"></iframe>';
+    const OTHER = '<iframe src="https://example.com/"></iframe>';
+
+    /** Morphs `from` into `to` and reports what happened to the first frame. */
+    function swap(from: string, to: string) {
+        const target = document.createElement('div');
+        document.body.append(target);
+        try {
+            target.innerHTML = sanitizePreviewMarkup(from);
+            const frame = target.querySelector('iframe')!;
+            const page = frame.contentWindow;
+            morphPreviewMarkup(target, sanitizePreviewMarkup(to));
+            return { html: target.innerHTML, expected: sanitizePreviewMarkup(to), frame, page, samePage: frame.contentWindow === page };
+        } finally {
+            target.remove();
+        }
+    }
+
+    // The page in a frame keeps running until the next one has loaded, so it must never see the new sandbox,
+    // and the next one must never load with the old sandbox.
+    for (const [name, from, to] of [
+        ['a trusted embed is replaced by another site', YOUTUBE, OTHER],
+        ['another site is replaced by a trusted embed', OTHER, YOUTUBE],
+        ['another site is deleted and a trusted embed follows it', `${OTHER}${YOUTUBE}`, YOUTUBE],
+        ['only the sandbox changes', YOUTUBE, YOUTUBE.replace('></', ' sandbox="allow-scripts"></')],
+        ['frames sit between other elements', `<p>a</p>${OTHER}<p>b</p>`, `<p>a</p>${YOUTUBE}<p>c</p>`],
+    ]) {
+        it(`starts a new page when ${name}`, () => {
+            const { html, expected, samePage } = swap(from, to);
+            expect(html).to.equal(expected);
+            expect(samePage).to.equal(false);
+        });
+    }
+
+    it('keeps the running page when its frame has not changed', () => {
+        const { samePage } = swap(`${YOUTUBE}<p>one</p>`, `${YOUTUBE}<p>two</p>`);
+        expect(samePage).to.equal(true);
     });
 });
 

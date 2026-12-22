@@ -42,7 +42,30 @@ export function morphPreviewMarkup(target: Element, markup: string): void {
         // nothing here. Focus still survives because focused nodes are kept, not rebuilt.
         // Previews have no head of their own to merge.
         head: { style: 'none' },
+        callbacks: {
+            beforeNodeMorphed: (oldNode: Node, newNode: Node) => {
+                if (oldNode instanceof HTMLIFrameElement && newNode instanceof Element) restartChangedFrame(oldNode, newNode);
+                return true;
+            },
+        },
     });
+}
+
+/**
+ * Ends the page running in `frame` when its address or sandbox is about to change.
+ *
+ * Changing either on a live frame mixes the two pages' permissions: a new page loads with the sandbox set
+ * at that moment, and the old one keeps running, and can navigate itself, until the new one has loaded.
+ * Taking the frame off the page ends the old one, so update it there and put it back in the same place.
+ */
+function restartChangedFrame(frame: HTMLIFrameElement, next: Element): void {
+    if (['src', 'sandbox'].every((name) => frame.getAttribute(name) === next.getAttribute(name))) return;
+
+    const { parentNode, nextSibling } = frame;
+    frame.remove();
+    for (const name of frame.getAttributeNames()) frame.removeAttribute(name);
+    for (const attribute of next.attributes) frame.setAttributeNode(attribute.cloneNode() as Attr);
+    parentNode?.insertBefore(frame, nextSibling);
 }
 
 /** Each id'd element's id and ancestor tag path below `root`, in document order. */
