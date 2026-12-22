@@ -41,8 +41,7 @@ public class PreviewDocumentValuesServiceTests
             Mock.Of<IBlockDataConverter>(),
             Mock.Of<IPublishedValueFallback>(),
             Mock.Of<IPublishedModelFactory>(),
-            Mock.Of<IVariationContextAccessor>(x => x.VariationContext == new VariationContext("en-US", null)),
-            Mock.Of<ICacheManager>());
+            Mock.Of<IVariationContextAccessor>(x => x.VariationContext == new VariationContext("en-US", null)));
     }
 
     private void Deserializes(string json, PreviewDocumentValues? values)

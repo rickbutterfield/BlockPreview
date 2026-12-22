@@ -147,8 +147,8 @@ A few values keep their saved state:
 - Block Grid, Block List, Single Block and Rich Text properties, since they hold blocks. On a new document they are empty. The block being previewed always uses its unsaved value, and this way editing one block doesn't re-render every other block on the page.
 - Values for segments other than the default one, and for cultures other than the one being previewed.
 - The name returned by the `Name()` extension method. Use the `Name` property to get the unsaved one.
-- Everything, when the document's values are larger than 2 MB.
+- Everything, when the document's values are larger than 2 MB or can't reach the server. On a new document, the other document's own values show then.
 
 A file that was just added to an upload field or image cropper may not show until the document is saved, because the preview never moves it into media storage.
 
-The values are kept in the memory of the server that received them. In a load-balanced backoffice, a preview that reaches another server renders the saved values.
+The values are kept in the memory of the server that received them. In a load-balanced backoffice, a preview that reaches another server renders the saved values, so use sticky sessions.

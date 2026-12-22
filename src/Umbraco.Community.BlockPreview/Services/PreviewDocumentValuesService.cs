@@ -47,7 +47,6 @@ namespace Umbraco.Community.BlockPreview.Services
         private readonly IPublishedValueFallback _publishedValueFallback;
         private readonly IPublishedModelFactory _publishedModelFactory;
         private readonly IVariationContextAccessor _variationContextAccessor;
-        private readonly ICacheManager _cacheManager;
 
         public PreviewDocumentValuesService(
             AppCaches appCaches,
@@ -56,8 +55,7 @@ namespace Umbraco.Community.BlockPreview.Services
             IBlockDataConverter blockDataConverter,
             IPublishedValueFallback publishedValueFallback,
             IPublishedModelFactory publishedModelFactory,
-            IVariationContextAccessor variationContextAccessor,
-            ICacheManager cacheManager)
+            IVariationContextAccessor variationContextAccessor)
         {
             _runtimeCache = appCaches.RuntimeCache;
             _jsonSerializer = jsonSerializer;
@@ -66,7 +64,6 @@ namespace Umbraco.Community.BlockPreview.Services
             _publishedValueFallback = publishedValueFallback;
             _publishedModelFactory = publishedModelFactory;
             _variationContextAccessor = variationContextAccessor;
-            _cacheManager = cacheManager;
         }
 
         /// <summary>
@@ -159,10 +156,11 @@ namespace Umbraco.Community.BlockPreview.Services
             VariationContext variationContext = _variationContextAccessor.VariationContext ?? new VariationContext(culture);
             string? name = SelectName(values.Names, culture, contentType.VariesByCulture());
 
-            // A detached element of the document's type converts the values with the normal value converters.
-            var element = new PublishedElement(content.ContentType, Guid.NewGuid(), sourceValues, previewing: true, PropertyCacheLevel.None, variationContext, _cacheManager);
+            // A detached element of the document's type converts the values with the normal value converters. It gets no
+            // cache manager: every render makes a new element, so its values would pile up in the site's elements cache.
+            var element = new PublishedElement(content.ContentType, Guid.NewGuid(), sourceValues, previewing: true, PropertyCacheLevel.None, variationContext, cacheManager: null);
             PublishedElement? blank = isStandIn
-                ? new PublishedElement(content.ContentType, Guid.NewGuid(), [], previewing: true, PropertyCacheLevel.None, variationContext, _cacheManager)
+                ? new PublishedElement(content.ContentType, Guid.NewGuid(), [], previewing: true, PropertyCacheLevel.None, variationContext, cacheManager: null)
                 : null;
 
             var overlay = new UnsavedDocumentOverlay(
