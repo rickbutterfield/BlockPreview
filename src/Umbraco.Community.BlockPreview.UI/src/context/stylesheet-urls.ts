@@ -7,11 +7,12 @@
  */
 
 /**
- * Matches a CSS string, a CSS comment or a `url(...)` token. Strings and comments come first
- * so they are consumed as a whole: a `url(` inside one (for example in an inline SVG data
- * URI) is never matched on its own. Only the `url(...)` alternative has capture groups.
+ * Matches a CSS escape, a CSS string, a CSS comment or a `url(...)` token. The first three come
+ * first so they are consumed as a whole: a `url(` inside a string (for example in an inline SVG
+ * data URI) is never matched on its own, and an escaped quote in a selector (Tailwind's
+ * `.content-\[\'x\'\]`) does not start a string. Only the `url(...)` alternative has capture groups.
  */
-const CSS_TOKEN = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\*[\s\S]*?\*\/|url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^'"()\s\\]+))\s*\)/gi;
+const CSS_TOKEN = /\\[\s\S]|"[^"\\]*(?:\\[\s\S][^"\\]*)*"|'[^'\\]*(?:\\[\s\S][^'\\]*)*'|\/\*[\s\S]*?\*\/|url\(\s*(?:"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|([^'"()\s\\]+))\s*\)/gi;
 
 /** Fragment-only references (`#clip`) point into the document; anything with a scheme is already absolute. */
 const NOT_RELATIVE = /^(?:#|[a-z][a-z\d+.-]*:)/i;
