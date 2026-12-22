@@ -783,6 +783,10 @@ namespace Umbraco.Community.BlockPreview.Controllers
             }, CacheDuration);
         }
 
+        /// <summary>
+        /// Finds the culture to render in. The caller must pass it to <see cref="ContextCultureService.SetCulture"/>
+        /// itself, before <see cref="ApplyDocumentValues"/>: cultures set in here would not reach the caller.
+        /// </summary>
         private async Task<string?> GetCurrentCulture(string? culture, IPublishedContent? content = null)
         {
             var currentCulture = string.IsNullOrWhiteSpace(culture) || culture == "undefined"
