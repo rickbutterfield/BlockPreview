@@ -15,6 +15,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
@@ -24,6 +25,7 @@ using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Community.BlockPreview.Enums;
 using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
+using Umbraco.Community.BlockPreview.Models;
 using Umbraco.Community.BlockPreview.Services;
 using Umbraco.Extensions;
 
@@ -185,6 +187,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="contentUdi">The <see cref="Cms.Core.Udi"/> that represents the content element</param>
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
+        /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/grid")]
         [MapToApiVersion("1.0")]
@@ -198,7 +202,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid documentTypeUnique = default,
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
-            [FromQuery] int? blockIndex = 0)
+            [FromQuery] int? blockIndex = 0,
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -206,14 +212,17 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-                    if (isActualContent && !await CanBrowseAsync(content!))
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
                         return StatusCode(StatusCodes.Status403Forbidden);
 
-                    string? currentCulture = await GetCurrentCulture(culture, content);
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
-                    await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
+                    string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
+
+                    await SetupPublishedRequest(currentCulture, page);
 
                     await _requestEnricher.EnrichAsync(HttpContext, content, blockEditorAlias, contentElementAlias, contentUdi, settingsUdi, blockIndex);
 
@@ -238,6 +247,23 @@ namespace Umbraco.Community.BlockPreview.Controllers
         }
 
         /// <summary>
+        /// Renders a preview for a grid block using the associated Razor view or ViewComponent.
+        /// </summary>
+        [NonAction]
+        [Obsolete("Use the overload with parentKey instead. Scheduled for removal in v8.")]
+        public Task<IActionResult> PreviewGridBlock(
+            string blockData,
+            Guid nodeKey,
+            string blockEditorAlias,
+            string contentElementAlias,
+            string? culture,
+            Guid documentTypeUnique,
+            string contentUdi,
+            string? settingsUdi,
+            int? blockIndex)
+            => PreviewGridBlock(blockData, nodeKey, blockEditorAlias, contentElementAlias, culture, documentTypeUnique, contentUdi, settingsUdi, blockIndex, parentKey: null);
+
+        /// <summary>
         /// Renders a preview for a block list block using the associated Razor view or ViewComponent.
         /// </summary>
         /// <param name="blockData">The JSON content data of the block.</param>
@@ -249,6 +275,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="contentUdi">The <see cref="Cms.Core.Udi"/> that represents the content element</param>
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
+        /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/list")]
         [MapToApiVersion("1.0")]
@@ -262,7 +290,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid documentTypeUnique = default,
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
-            [FromQuery] int? blockIndex = 0)
+            [FromQuery] int? blockIndex = 0,
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -270,14 +300,17 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-                    if (isActualContent && !await CanBrowseAsync(content!))
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
                         return StatusCode(StatusCodes.Status403Forbidden);
 
-                    string? currentCulture = await GetCurrentCulture(culture, content);
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
-                    await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
+                    string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
+
+                    await SetupPublishedRequest(currentCulture, page);
 
                     await _requestEnricher.EnrichAsync(HttpContext, content, blockEditorAlias, contentElementAlias, contentUdi, settingsUdi, blockIndex);
 
@@ -302,6 +335,23 @@ namespace Umbraco.Community.BlockPreview.Controllers
         }
 
         /// <summary>
+        /// Renders a preview for a block list block using the associated Razor view or ViewComponent.
+        /// </summary>
+        [NonAction]
+        [Obsolete("Use the overload with parentKey instead. Scheduled for removal in v8.")]
+        public Task<IActionResult> PreviewListBlock(
+            string blockData,
+            Guid nodeKey,
+            string blockEditorAlias,
+            string contentElementAlias,
+            string culture,
+            Guid documentTypeUnique,
+            string contentUdi,
+            string? settingsUdi,
+            int? blockIndex)
+            => PreviewListBlock(blockData, nodeKey, blockEditorAlias, contentElementAlias, culture, documentTypeUnique, contentUdi, settingsUdi, blockIndex, parentKey: null);
+
+        /// <summary>
         /// Renders a preview for a rich text block using the associated Razor view or ViewComponent.
         /// </summary>
         /// <param name="blockData">The JSON content data of the block.</param>
@@ -310,6 +360,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="contentElementAlias">The alias of the content being rendered</param>
         /// <param name="culture">The current culture</param>
         /// <param name="documentTypeUnique">The <see cref="Guid"/> that represents the Umbraco node</param>
+        /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/rte")]
         [MapToApiVersion("1.0")]
@@ -320,7 +372,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] string blockEditorAlias = "",
             [FromQuery] string contentElementAlias = "",
             [FromQuery] string culture = "",
-            [FromQuery] Guid documentTypeUnique = default)
+            [FromQuery] Guid documentTypeUnique = default,
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -328,14 +382,17 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-                    if (isActualContent && !await CanBrowseAsync(content!))
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
                         return StatusCode(StatusCodes.Status403Forbidden);
 
-                    string? currentCulture = await GetCurrentCulture(culture, content);
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
-                    await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
+                    string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
+
+                    await SetupPublishedRequest(currentCulture, page);
 
                     await _requestEnricher.EnrichAsync(HttpContext, content, blockEditorAlias, contentElementAlias);
 
@@ -360,6 +417,20 @@ namespace Umbraco.Community.BlockPreview.Controllers
         }
 
         /// <summary>
+        /// Renders a preview for a rich text block using the associated Razor view or ViewComponent.
+        /// </summary>
+        [NonAction]
+        [Obsolete("Use the overload with parentKey instead. Scheduled for removal in v8.")]
+        public Task<IActionResult> PreviewRichTextMarkup(
+            string blockData,
+            Guid nodeKey,
+            string blockEditorAlias,
+            string contentElementAlias,
+            string culture,
+            Guid documentTypeUnique)
+            => PreviewRichTextMarkup(blockData, nodeKey, blockEditorAlias, contentElementAlias, culture, documentTypeUnique, parentKey: null);
+
+        /// <summary>
         /// Renders a preview for a single block using the associated Razor view or ViewComponent.
         /// </summary>
         /// <param name="blockData">The JSON content data of the block.</param>
@@ -371,6 +442,8 @@ namespace Umbraco.Community.BlockPreview.Controllers
         /// <param name="contentUdi">The <see cref="Cms.Core.Udi"/> that represents the content element</param>
         /// <param name="settingsUdi">The <see cref="Cms.Core.Udi"/> that represents the settings element</param>
         /// <param name="blockIndex">The <see cref="int"/> that represents the block index</param>
+        /// <param name="parentKey">The key of the node's parent, used while the node has not been saved yet</param>
+        /// <param name="documentValuesKey">The key of the editor's unsaved document values, from <see cref="StoreDocumentValues"/></param>
         /// <returns>The markup to render in the preview.</returns>
         [HttpPost("preview/single")]
         [MapToApiVersion("1.0")]
@@ -384,7 +457,9 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid documentTypeUnique = default,
             [FromQuery] string contentUdi = "",
             [FromQuery] string? settingsUdi = default,
-            [FromQuery] int? blockIndex = 0)
+            [FromQuery] int? blockIndex = 0,
+            [FromQuery] Guid? parentKey = null,
+            [FromQuery] Guid? documentValuesKey = null)
         {
             string markup;
 
@@ -392,14 +467,17 @@ namespace Umbraco.Community.BlockPreview.Controllers
             {
                 try
                 {
-                    IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-                    if (isActualContent && !await CanBrowseAsync(content!))
+                    PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey));
+                    if (previewContent == null)
                         return StatusCode(StatusCodes.Status403Forbidden);
 
-                    string? currentCulture = await GetCurrentCulture(culture, content);
+                    (IPublishedContent? page, IPublishedContent? content) = previewContent.Value;
 
-                    await SetupPublishedRequest(currentCulture, isActualContent ? content : null);
+                    string? currentCulture = await GetCurrentCulture(culture, page ?? content);
+
+                    (page, content) = ApplyDocumentValues(page, content, nodeKey, documentValuesKey, currentCulture);
+
+                    await SetupPublishedRequest(currentCulture, page);
 
                     await _requestEnricher.EnrichAsync(HttpContext, content, blockEditorAlias, contentElementAlias, contentUdi, settingsUdi, blockIndex);
 
@@ -424,6 +502,57 @@ namespace Umbraco.Community.BlockPreview.Controllers
         }
 
         /// <summary>
+        /// Renders a preview for a single block using the associated Razor view or ViewComponent.
+        /// </summary>
+        [NonAction]
+        [Obsolete("Use the overload with parentKey instead. Scheduled for removal in v8.")]
+        public Task<IActionResult> PreviewSingleBlock(
+            string blockData,
+            Guid nodeKey,
+            string blockEditorAlias,
+            string contentElementAlias,
+            string culture,
+            Guid documentTypeUnique,
+            string contentUdi,
+            string? settingsUdi,
+            int? blockIndex)
+            => PreviewSingleBlock(blockData, nodeKey, blockEditorAlias, contentElementAlias, culture, documentTypeUnique, contentUdi, settingsUdi, blockIndex, parentKey: null);
+
+        /// <summary>
+        /// Stores the editor's unsaved document values for the previews to render with.
+        /// </summary>
+        /// <param name="documentValues">The document type key, names and property values the editor holds, as JSON.</param>
+        /// <returns>The key the preview endpoints take as <c>documentValuesKey</c>, or an empty string when nothing was stored.</returns>
+        /// <remarks>
+        /// The values are kept in memory for a short while, for the current backoffice user only, and are never saved.
+        /// </remarks>
+        [HttpPost("preview/document-values")]
+        [MapToApiVersion("1.0")]
+        [RequestSizeLimit(PreviewDocumentValuesService.MaxRequestBytes)]
+        [ProducesResponseType(typeof(string), 200)]
+        public IActionResult StoreDocumentValues([FromBody] string documentValues)
+        {
+            Guid? userKey = GetCurrentUserKey();
+            if (userKey == null)
+                return Ok(string.Empty);
+
+            try
+            {
+                Guid? key = HttpContext.RequestServices
+                    .GetRequiredService<PreviewDocumentValuesService>()
+                    .Store(userKey.Value, documentValues);
+
+                return Ok(key?.ToString() ?? string.Empty);
+            }
+            catch (Exception ex)
+            {
+                // The previews still render without the unsaved values, so never fail the editor over them.
+                _logger.LogWarning(ex, "BlockPreview: Could not read the unsaved document values");
+                return Ok(string.Empty);
+            }
+        }
+
+        /// <summary>
         /// Retrieves the stylesheet paths for a single block preview.
         /// </summary>
         /// <param name="nodeKey">The key of the node.</param>
@@ -435,10 +564,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -525,10 +655,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -555,10 +686,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -580,10 +712,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -610,10 +743,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -635,10 +769,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -665,10 +800,11 @@ namespace Umbraco.Community.BlockPreview.Controllers
             [FromQuery] Guid nodeKey = default,
             [FromQuery] Guid documentTypeUnique = default)
         {
-            IPublishedContent? content = GetPublishedContent(nodeKey, documentTypeUnique, out bool isActualContent);
-
-            if (isActualContent && !await CanBrowseAsync(content!))
+            PreviewContent? previewContent = await AuthorizePreviewContentAsync(GetPreviewContent(nodeKey, documentTypeUnique, parentKey: null));
+            if (previewContent == null)
                 return StatusCode(StatusCodes.Status403Forbidden);
+
+            IPublishedContent? content = previewContent.Value.Content;
 
             await _requestEnricher.EnrichAsync(HttpContext, content);
 
@@ -679,31 +815,6 @@ namespace Umbraco.Community.BlockPreview.Controllers
         #endregion
 
         #region Private
-        /// <summary>
-        /// Checks that the current user may browse the document a preview is rendered for.
-        /// </summary>
-        /// <remarks>
-        /// The base controller only requires back office access. Without this check any back office
-        /// user could render a document's draft through a block view, including documents outside
-        /// their start nodes or that they have no browse permission on.
-        /// This only covers a <c>nodeKey</c> that resolves to a document. The fallback for an unsaved
-        /// document (the first document of the same type) is not checked, because block conversion needs
-        /// an owner and there is no other to give it. Replacing that fallback is tracked in #370.
-        /// </remarks>
-        private async Task<bool> CanBrowseAsync(IPublishedContent content)
-        {
-            // Resolved per request on purpose: taking it in the constructor would change the
-            // public constructor and need the obsolete-constructor pattern (see CLAUDE.md).
-            var authorizationService = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
-
-            AuthorizationResult result = await authorizationService.AuthorizeAsync(
-                User,
-                ContentPermissionResource.WithKeys(ActionBrowse.ActionLetter, content.Key),
-                AuthorizationPolicies.ContentPermissionByResource);
-
-            return result.Succeeded;
-        }
-
         private bool CheckGeneratedModelsExist()
         {
             return _runtimeCache.GetCacheItem(Constants.CacheKeys.GeneratedModels, () =>
@@ -750,26 +861,71 @@ namespace Umbraco.Community.BlockPreview.Controllers
             context.PublishedRequest = requestBuilder.Build();
         }
 
-        private IPublishedContent? GetPublishedContent(Guid? nodeKey, Guid? documentTypeUnique, out bool isActualContent)
+        /// <summary>
+        /// Checks that the current user may browse the content a preview renders with.
+        /// </summary>
+        /// <returns>The content to render with, or <c>null</c> when the user may not browse the page.</returns>
+        private Task<PreviewContent?> AuthorizePreviewContentAsync(PreviewContent preview)
+            => PreviewContentResolver.AuthorizeAsync(preview, CanBrowseAsync);
+
+        /// <summary>
+        /// Checks that the current user may browse a document, with the check Umbraco uses for its own document endpoints.
+        /// </summary>
+        private async Task<bool> CanBrowseAsync(IPublishedContent content)
         {
-            isActualContent = false;
+            var authorizationService = HttpContext.RequestServices.GetRequiredService<IAuthorizationService>();
 
+            AuthorizationResult result = await authorizationService.AuthorizeAsync(
+                User,
+                ContentPermissionResource.WithKeys(ActionBrowse.ActionLetter, content.Key),
+                AuthorizationPolicies.ContentPermissionByResource);
+
+            return result.Succeeded;
+        }
+
+        private Guid? GetCurrentUserKey()
+            => HttpContext.RequestServices.GetService<IBackOfficeSecurityAccessor>()?.BackOfficeSecurity?.CurrentUser?.Key;
+
+        /// <summary>
+        /// Swaps the editor's unsaved values into the content that has the document's own type.
+        /// </summary>
+        private PreviewContent ApplyDocumentValues(IPublishedContent? page, IPublishedContent? content, Guid nodeKey, Guid? documentValuesKey, string? culture)
+        {
+            if (documentValuesKey is not Guid key || key == Guid.Empty || GetCurrentUserKey() is not Guid userKey)
+                return new PreviewContent(page, content);
+
+            var service = HttpContext.RequestServices.GetRequiredService<PreviewDocumentValuesService>();
+            PreviewDocumentValues? values = service.Get(userKey, key);
+            if (values == null)
+            {
+                // The backoffice stores the values again and repeats the request when it sees this.
+                Response.Headers[Constants.Headers.DocumentValuesMissing] = "true";
+                return new PreviewContent(page, content);
+            }
+
+            return PreviewContentResolver.Overlay(
+                new PreviewContent(page, content),
+                nodeKey,
+                (document, isStandIn) => service.Apply(document, values, culture, isStandIn));
+        }
+
+        private PreviewContent GetPreviewContent(Guid? nodeKey, Guid? documentTypeUnique, Guid? parentKey)
+        {
             if (!_umbracoContextAccessor.TryGetUmbracoContext(out IUmbracoContext? context))
-                return null;
+                return default;
 
-            IPublishedContent? content = null;
+            // A Library element is not a page, so it must not reach the document cache (see IsLibraryElement).
+            Guid? documentKey = nodeKey.HasValue && IsLibraryElement(nodeKey.Value, documentTypeUnique) ? null : nodeKey;
 
-            if (nodeKey.HasValue && !IsLibraryElement(nodeKey.Value, documentTypeUnique))
-            {
-                content = context.Content?.GetById(preview: true, nodeKey.GetValueOrDefault());
-            }
+            return PreviewContentResolver.Resolve(
+                documentKey,
+                parentKey,
+                key => context.Content?.GetById(preview: true, key),
+                () => GetDocumentOfType(nodeKey, documentTypeUnique));
+        }
 
-            if (content != null)
-            {
-                isActualContent = true;
-                return content;
-            }
-
+        private IPublishedContent? GetDocumentOfType(Guid? nodeKey, Guid? documentTypeUnique)
+        {
             var publishedContentType = _contentTypeCache.Get(PublishedItemType.Content, documentTypeUnique.GetValueOrDefault());
 
             if (publishedContentType == null)
@@ -797,9 +953,12 @@ namespace Umbraco.Community.BlockPreview.Controllers
             // entity service whether the key is an element. Get returns null for a key that doesn't exist yet (an unsaved
             // page) or isn't an element; GetObjectType would throw for a missing key. The answer isn't cached: a key that
             // isn't an element yet (an unsaved one) can become one.
+            // A request can leave the owner type out. The type cache throws for an empty key, which would end the request
+            // before the user's access to the page is checked.
             if (nodeKey == Guid.Empty
-                || !documentTypeUnique.HasValue
-                || _contentTypeCache.Get(PublishedItemType.Content, documentTypeUnique.Value)?.IsElement != true)
+                || documentTypeUnique is not Guid ownerTypeKey
+                || ownerTypeKey == Guid.Empty
+                || _contentTypeCache.Get(PublishedItemType.Content, ownerTypeKey)?.IsElement != true)
                 return false;
 
             return _entityService.Get(nodeKey, Umbraco.Cms.Core.Models.UmbracoObjectTypes.Element) != null;
