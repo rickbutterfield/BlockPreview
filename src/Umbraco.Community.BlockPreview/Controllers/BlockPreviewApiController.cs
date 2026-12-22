@@ -706,11 +706,6 @@ namespace Umbraco.Community.BlockPreview.Controllers
             context.PublishedRequest = requestBuilder.Build();
         }
 
-        private IPublishedContent? GetPublishedContent(Guid? nodeKey = default, Guid? documentTypeUnique = default)
-        {
-            return GetPublishedContent(nodeKey, documentTypeUnique, out _);
-        }
-
         private IPublishedContent? GetPublishedContent(Guid? nodeKey, Guid? documentTypeUnique, out bool isActualContent)
         {
             isActualContent = false;

@@ -16,7 +16,20 @@ const ALLOWED_BACKOFFICE_ELEMENTS = ['umb-block-grid-areas-container', 'umb-bloc
  * Sandbox for iframes in a preview. Embeds (videos, maps) keep working, but they can
  * never navigate the back office itself, because `allow-top-navigation` is left out.
  */
-const IFRAME_SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation';
+const IFRAME_SANDBOX = ['allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox', 'allow-presentation'];
+
+/**
+ * Embeds that don't work without their own origin, because their players need cookies or storage.
+ * Every other frame gets an opaque origin. Looking at the `src` of an arbitrary cross-origin frame
+ * isn't enough to trust it: it can redirect to a file on the back office's own origin (such as an
+ * SVG in the media library) and script the back office from there.
+ */
+const SAME_ORIGIN_EMBEDS = [
+    'https://www.youtube.com/embed/',
+    'https://www.youtube-nocookie.com/embed/',
+    'https://player.vimeo.com/video/',
+    'https://www.google.com/maps/embed',
+];
 
 /**
  * A DOMPurify instance of our own, so that its hooks never touch the shared instance
@@ -32,25 +45,46 @@ purifier.addHook('uponSanitizeAttribute', (node, data) => {
     }
 });
 
-purifier.addHook('afterSanitizeAttributes', (node) => {
-    if (node.nodeName !== 'IFRAME') return;
-
-    const element = node as Element;
-    let sandbox = IFRAME_SANDBOX;
-
-    // A cross-origin embed keeps its own origin, so it can use its own cookies and storage.
-    // A same-origin frame gets an opaque origin instead, so it can't reach into the back office.
-    if (isCrossOrigin(element.getAttribute('src'))) {
-        sandbox += ' allow-same-origin';
+purifier.addHook('beforeSanitizeElements', (node) => {
+    // DOMPurify drops a whole <style> element when its text looks like it holds a tag, which an inline
+    // SVG data URI or a comment does. Write the character as a CSS escape, which means the same in CSS.
+    if (node instanceof HTMLStyleElement && node.textContent?.includes('<')) {
+        node.textContent = node.textContent.replace(/</g, '\\3C ');
     }
-
-    element.setAttribute('sandbox', sandbox);
 });
 
-function isCrossOrigin(src: string | null): boolean {
+purifier.addHook('afterSanitizeAttributes', (node) => {
+    const element = node as Element;
+
+    if (node.nodeName.toLowerCase() === 'use') {
+        // An icon may come from this document or a sprite on this site, never from anywhere else.
+        for (const name of ['href', 'xlink:href']) {
+            if (element.hasAttribute(name) && !isSameOrigin(element.getAttribute(name)!)) element.removeAttribute(name);
+        }
+        return;
+    }
+
+    if (node.nodeName !== 'IFRAME') return;
+
+    const allowed = needsOwnOrigin(element.getAttribute('src')) ? [...IFRAME_SANDBOX, 'allow-same-origin'] : IFRAME_SANDBOX;
+    // A sandbox set in the block view can only make this stricter.
+    const authored = element.getAttribute('sandbox')?.toLowerCase().split(/\s+/);
+    element.setAttribute('sandbox', allowed.filter((token) => !authored || authored.includes(token)).join(' '));
+});
+
+function isSameOrigin(url: string): boolean {
+    try {
+        return new URL(url, window.location.href).origin === window.location.origin;
+    } catch {
+        return false;
+    }
+}
+
+function needsOwnOrigin(src: string | null): boolean {
     if (!src) return false;
     try {
-        return new URL(src, window.location.href).origin !== window.location.origin;
+        const { href } = new URL(src, window.location.href);
+        return SAME_ORIGIN_EMBEDS.some((embed) => href.startsWith(embed));
     } catch {
         return false;
     }
@@ -72,8 +106,8 @@ export function sanitizePreviewMarkup(markup: string): string {
     return purifier.sanitize(markup, {
         // Keep leading <style> elements, which DOMPurify would otherwise drop with the <head>.
         FORCE_BODY: true,
-        ADD_TAGS: ['iframe', 'link'],
-        ADD_ATTR: ['allow', 'allowfullscreen', 'area-key', 'part', 'slot', 'frameborder', 'loading', 'referrerpolicy', 'scrolling', 'target'],
+        ADD_TAGS: ['iframe', 'link', 'use'],
+        ADD_ATTR: ['allow', 'allowfullscreen', 'area-key', 'part', 'slot', 'frameborder', 'loading', 'referrerpolicy', 'sandbox', 'scrolling', 'target'],
         // Let web components in block views through, but never the back office's own elements.
         CUSTOM_ELEMENT_HANDLING: {
             tagNameCheck: (tagName: string) => {

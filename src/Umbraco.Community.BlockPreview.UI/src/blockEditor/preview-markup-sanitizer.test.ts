@@ -72,4 +72,72 @@ describe('sanitizePreviewMarkup', () => {
 
         expect(sanitizePreviewMarkup(areas)).to.equal(areas);
     });
+
+    function parse(markup: string) {
+        const template = document.createElement('template');
+        template.innerHTML = sanitizePreviewMarkup(markup);
+        return template.content;
+    }
+
+    for (const src of [
+        'https://evil.example/redirects-to-our-media',
+        'https://www.youtube.com.evil.example/embed/x',
+        'https://www.youtube.com/redirect?q=x',
+        'https://www.google.com/url?q=x',
+        'http://www.youtube.com/embed/x',
+        '//evil.example/embed/',
+    ]) {
+        it(`gives a frame that could redirect here an opaque origin: ${src}`, () => {
+            const sandbox = parse(`<iframe src="${src}"></iframe>`).querySelector('iframe')!.getAttribute('sandbox');
+            expect(sandbox).to.contain('allow-scripts');
+            expect(sandbox).not.to.contain('allow-same-origin');
+        });
+    }
+
+    for (const src of [
+        'https://www.youtube-nocookie.com/embed/x',
+        'https://player.vimeo.com/video/1',
+        'https://www.google.com/maps/embed?pb=x',
+    ]) {
+        it(`lets a known embed keep its own origin: ${src}`, () => {
+            expect(parse(`<iframe src="${src}"></iframe>`).querySelector('iframe')!.getAttribute('sandbox')).to.contain('allow-same-origin');
+        });
+    }
+
+    it('never loosens a sandbox the block view set', () => {
+        const sandbox = (value: string) =>
+            parse(`<iframe src="https://www.youtube.com/embed/x" sandbox="${value}"></iframe>`).querySelector('iframe')!.getAttribute('sandbox');
+
+        expect(sandbox('')).to.equal('');
+        expect(sandbox('allow-scripts allow-top-navigation')).to.equal('allow-scripts');
+    });
+
+    it('keeps sprite icons from this document and this site', () => {
+        for (const href of ['#icon', '/assets/sprite.svg#icon']) {
+            const uses = parse(`<svg><use href="${href}"></use><use xlink:href="${href}"></use></svg>`).querySelectorAll('use');
+            expect(uses).to.have.length(2);
+            expect(uses[0].getAttribute('href')).to.equal(href);
+            expect(uses[1].getAttribute('xlink:href')).to.equal(href);
+        }
+    });
+
+    it('drops the reference of an icon from anywhere else', () => {
+        for (const href of ['https://evil.example/x.svg#icon', 'data:image/svg+xml,<svg id=x></svg>#x', 'javascript:alert(1)']) {
+            const uses = parse(`<svg><use href="${href}"></use><use xlink:href="${href}"></use></svg>`).querySelectorAll('use');
+            for (const use of uses) {
+                expect(use.hasAttribute('href')).to.equal(false);
+                expect(use.hasAttribute('xlink:href')).to.equal(false);
+            }
+        }
+    });
+
+    it('keeps styles whose text contains a tag', () => {
+        const style = parse(`<style>/* for <div> */ .a{background-image:url("data:image/svg+xml;utf8,<svg xmlns='x'></svg>");color:red}</style>`).querySelector('style')!;
+        document.head.append(style);
+        const rule = style.sheet!.cssRules[0] as CSSStyleRule;
+        style.remove();
+
+        expect(rule.style.color).to.equal('red');
+        expect(rule.style.backgroundImage).to.contain("<svg xmlns='x'></svg>");
+    });
 });

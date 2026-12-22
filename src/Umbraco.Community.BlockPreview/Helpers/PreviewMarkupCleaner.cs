@@ -107,10 +107,10 @@ namespace Umbraco.Community.BlockPreview.Helpers
 
         /// <summary>
         /// A <c>style</c> element inside SVG or MathML holds markup for the browser, not CSS text,
-        /// so this parser and the browser disagree about where it ends.
+        /// so this parser and the browser disagree about where it ends. Plain CSS reads the same in both.
         /// </summary>
         private static bool IsForeignStyle(HtmlNode node, string name) =>
-            name == "style" && node.Ancestors().Any(a => a.Name.Equals("svg", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("math", StringComparison.OrdinalIgnoreCase));
+            name == "style" && node.InnerHtml.Contains('<') && node.Ancestors().Any(a => a.Name.Equals("svg", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("math", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsUnsafeSvgAnimation(HtmlNode node, string name)
         {

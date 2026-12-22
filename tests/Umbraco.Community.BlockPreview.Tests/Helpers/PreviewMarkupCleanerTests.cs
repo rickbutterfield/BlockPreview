@@ -95,6 +95,8 @@ public class PreviewMarkupCleanerTests
     [TestCase("<iframe src=\"https://www.youtube.com/embed/abc\"></iframe>")]
     [TestCase("<style>.block { color: red; }</style><div class=\"block\" style=\"margin: 0\">Text</div>")]
     [TestCase("<p data-online=\"true\">Text</p>")]
+    [TestCase("<svg><style>.cls-1{fill:red}</style><path class=\"cls-1\"></path></svg>")]
+    [TestCase("<svg><use href=\"/assets/sprite.svg#icon\"></use></svg>")]
     public void Clean_WithSafeMarkup_LeavesItUnchanged(string markup)
     {
         Assert.That(PreviewMarkupCleaner.Clean(markup), Is.EqualTo(markup));
