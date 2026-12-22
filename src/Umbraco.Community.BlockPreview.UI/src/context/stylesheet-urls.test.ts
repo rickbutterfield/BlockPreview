@@ -51,4 +51,19 @@ describe('resolveStylesheetUrls', () => {
 
         expect(resolveStylesheetUrls(css, STYLESHEET)).to.equal(css);
     });
+
+    it('does not take an escaped quote in a selector for the start of a string', () => {
+        const selector = String.raw`.before\:content-\[\'x\'\]:before{--tw-content:"x"}`;
+        const svg = `.icon{background:url("data:image/svg+xml,%3Csvg%3E%3Cg fill='url(%23b)'/%3E%3C/svg%3E")}`;
+
+        expect(resolveStylesheetUrls(`${selector}.a{background:url(img/a.png)}${svg}`, STYLESHEET))
+            .to.equal(`${selector}.a{background:url("https://example.com/dist/assets/stylesheets/img/a.png")}${svg}`);
+    });
+
+    it('resolves a url after a string that contains an escaped newline', () => {
+        const before = '.a::before{content:"one\\\ntwo"}';
+
+        expect(resolveStylesheetUrls(`${before}.b{background:url("img/b.png")}`, STYLESHEET))
+            .to.equal(`${before}.b{background:url("https://example.com/dist/assets/stylesheets/img/b.png")}`);
+    });
 });
