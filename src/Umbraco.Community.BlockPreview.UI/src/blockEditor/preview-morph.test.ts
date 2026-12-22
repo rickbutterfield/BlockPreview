@@ -252,19 +252,42 @@ describe('sanitised previews being morphed', () => {
         }
     });
 
-    it('sets the new sandbox before the new src when an embed is swapped for another site', () => {
+    const YOUTUBE = '<iframe src="https://www.youtube.com/embed/abc"></iframe>';
+    const OTHER = '<iframe src="https://example.com/"></iframe>';
+
+    /** Morphs `from` into `to` and reports what happened to the first frame. */
+    function swap(from: string, to: string) {
         const target = document.createElement('div');
-        target.innerHTML = sanitizePreviewMarkup('<iframe src="https://www.youtube.com/embed/abc"></iframe>');
-        const frame = target.querySelector('iframe')!;
-        expect(frame.getAttribute('sandbox')).to.contain('allow-same-origin');
+        document.body.append(target);
+        try {
+            target.innerHTML = sanitizePreviewMarkup(from);
+            const frame = target.querySelector('iframe')!;
+            const page = frame.contentWindow;
+            morphPreviewMarkup(target, sanitizePreviewMarkup(to));
+            return { html: target.innerHTML, expected: sanitizePreviewMarkup(to), frame, page, samePage: frame.contentWindow === page };
+        } finally {
+            target.remove();
+        }
+    }
 
-        const observer = new MutationObserver(() => {});
-        observer.observe(frame, { attributes: true });
-        morphPreviewMarkup(target, sanitizePreviewMarkup('<iframe src="https://example.com/"></iframe>'));
+    // The page in a frame keeps running until the next one has loaded, so it must never see the new sandbox,
+    // and the next one must never load with the old sandbox.
+    for (const [name, from, to] of [
+        ['a trusted embed is replaced by another site', YOUTUBE, OTHER],
+        ['another site is replaced by a trusted embed', OTHER, YOUTUBE],
+        ['another site is deleted and a trusted embed follows it', `${OTHER}${YOUTUBE}`, YOUTUBE],
+        ['only the sandbox changes', YOUTUBE, YOUTUBE.replace('></', ' sandbox="allow-scripts"></')],
+        ['frames sit between other elements', `<p>a</p>${OTHER}<p>b</p>`, `<p>a</p>${YOUTUBE}<p>c</p>`],
+    ]) {
+        it(`starts a new page when ${name}`, () => {
+            const { html, expected, samePage } = swap(from, to);
+            expect(html).to.equal(expected);
+            expect(samePage).to.equal(false);
+        });
+    }
 
-        // A frame navigates with the sandbox it has at the moment its src changes.
-        expect(observer.takeRecords().map((record) => record.attributeName)).to.eql(['sandbox', 'src']);
-        expect(target.querySelector('iframe')).to.equal(frame);
-        expect(frame.getAttribute('sandbox')).to.not.contain('allow-same-origin');
+    it('keeps the running page when its frame has not changed', () => {
+        const { samePage } = swap(`${YOUTUBE}<p>one</p>`, `${YOUTUBE}<p>two</p>`);
+        expect(samePage).to.equal(true);
     });
 });
