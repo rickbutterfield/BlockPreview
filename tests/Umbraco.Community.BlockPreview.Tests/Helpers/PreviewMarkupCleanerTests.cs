@@ -99,4 +99,20 @@ public class PreviewMarkupCleanerTests
     {
         Assert.That(PreviewMarkupCleaner.Clean(markup), Is.EqualTo(markup));
     }
+
+    [TestCase("<div data-block-preview-interactive><p><button>Next</button></p></div>")]
+    [TestCase("<button data-block-preview-interactive>Next</button>")]
+    [TestCase("<div data-block-preview-interactive><input type=\"radio\"><select></select><textarea></textarea></div>")]
+    public void Clean_WithControlsInAnInteractiveComponent_LeavesThemEnabled(string markup)
+    {
+        Assert.That(PreviewMarkupCleaner.Clean(markup), Does.Not.Contain("disabled"));
+    }
+
+    [Test]
+    public void Clean_WithAnInteractiveComponent_StillDisablesControlsOutsideIt()
+    {
+        var result = PreviewMarkupCleaner.Clean("<div data-block-preview-interactive><button>Next</button></div><button>Buy</button>");
+
+        Assert.That(result, Is.EqualTo("<div data-block-preview-interactive><button>Next</button></div><button disabled=\"disabled\">Buy</button>"));
+    }
 }

@@ -7,9 +7,10 @@ export const BLOCK_PREVIEW_RENDERED_EVENT = 'blockpreview:rendered';
 
 /**
  * Name of the DOM event fired just before a preview that is already on the page is
- * updated in place (its markup is patched, or its stylesheets are applied). Scripts
- * can tear down components here, while the DOM is still the one they were built on.
- * Always followed by {@link BLOCK_PREVIEW_RENDERED_EVENT}.
+ * updated in place (its markup is patched, or its stylesheets are applied) or replaced
+ * by an error message. Scripts can tear down components here, while the DOM is still the
+ * one they were built on. Followed by {@link BLOCK_PREVIEW_RENDERED_EVENT} once there is
+ * a preview on the page again. Not fired when the block itself is removed.
  */
 export const BLOCK_PREVIEW_BEFORE_RENDER_EVENT = 'blockpreview:beforerender';
 

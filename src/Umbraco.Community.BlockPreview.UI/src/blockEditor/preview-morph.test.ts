@@ -3,6 +3,7 @@ import type BlockPreviewContext from '../context/block-preview.context';
 import { BlockPreviewBaseElement } from './block-preview-base.element';
 import { morphPreviewMarkup } from './preview-morph';
 import { BLOCK_PREVIEW_BEFORE_RENDER_EVENT, BLOCK_PREVIEW_RENDERED_EVENT } from './preview-rendered-event';
+import type { BlockPreviewRenderedEvent, BlockPreviewRenderedEventDetail } from './preview-rendered-event';
 import { PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 import type { BlockContext } from './types';
 
@@ -44,6 +45,10 @@ class TestPreview extends BlockPreviewBaseElement<BlockContext> {
     public calls = 0;
     public responses: string[] = [];
 
+    public sheets: string[] = [];
+    public fail = false;
+    public set editPath(path: string) { this._blockContext.workspaceEditContentPath = path; }
+
     protected _blockContext: BlockContext = {
         unique: 'doc',
         documentTypeUnique: 'docType',
@@ -61,6 +66,7 @@ class TestPreview extends BlockPreviewBaseElement<BlockContext> {
         super();
         this._blockPreviewContext = {
             requestQueue: { enqueue: <T>(fn: () => Promise<T>) => fn() },
+            getOrCreateStylesheet: async () => new CSSStyleSheet(),
             getUnique: () => 'doc',
             getDocumentTypeUnique: () => 'docType',
         } as unknown as BlockPreviewContext;
@@ -69,12 +75,16 @@ class TestPreview extends BlockPreviewBaseElement<BlockContext> {
     protected setupContextObservers() {}
     protected observeBlockValue() {}
     protected async fetchStylesheets() {
-        return [];
+        return this.sheets;
     }
     protected async callPreviewApi() {
         const data = this.responses[this.calls] ?? this.responses[this.responses.length - 1];
         this.calls++;
-        return { data };
+        return this.fail ? { error: new Error('failed') } : { data };
+    }
+
+    public loadSheets() {
+        return this.fetchAndLoadStylesheets();
     }
 
     public render_() {
@@ -219,31 +229,82 @@ describe('BlockPreviewBaseElement refresh across a move', () => {
 });
 
 describe('BlockPreviewBaseElement click opt-out', () => {
-    it('cancels navigation for an interactive control without stopping propagation', async () => {
-        const el = await createPreview(['<div data-block-preview-interactive><button class="arrow">next</button></div>']);
-        let reachedHost = false;
-        let prevented = false;
-        el.addEventListener('click', (e) => { reachedHost = true; prevented = e.defaultPrevented; });
+    /**
+     * Clicks an element and reports what Umbraco's router would do: it listens on window, takes the
+     * first anchor in the composed path and navigates to it, whether or not the default was prevented.
+     */
+    function clickAndRoute(target: HTMLElement): string | null {
+        let href: string | null = null;
+        const router = (e: Event) => {
+            const anchor = e.composedPath().find((x) => x instanceof HTMLAnchorElement) as HTMLAnchorElement | undefined;
+            href = anchor?.getAttribute('href') ?? null;
+            e.preventDefault();
+        };
+        window.addEventListener('click', router);
+        try {
+            target.click();
+        } finally {
+            window.removeEventListener('click', router);
+        }
+        return href;
+    }
 
-        el.shadowRoot!.querySelector<HTMLElement>('.arrow')!.click();
+    const interactive = (inner: string) => [`<div data-block-preview-interactive>${inner}</div>`];
 
-        expect(reachedHost).to.equal(true);
-        expect(prevented).to.equal(true);
+    it('opens the block editor for a click outside an interactive component', async () => {
+        const el = await createPreview(['<p class="body">text</p>']);
+
+        expect(clickAndRoute(el.shadowRoot!.querySelector('.body')!)).to.equal('/edit');
     });
 
-    it('lets a preview nested in an interactive wrapper still navigate', async () => {
-        const outer = await fixture<HTMLElement>('<div data-block-preview-interactive></div>');
-        const el = document.createElement(previewTag) as TestPreview;
-        outer.append(el);
-        el.responses = ['<p class="body">child</p>'];
-        await el.render_();
-        await el.updateComplete;
-        let prevented: boolean | undefined;
-        outer.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); });
+    it('runs an interactive control without opening the block editor', async () => {
+        const el = await createPreview(interactive('<button class="arrow">next</button>'));
+        const arrow = el.shadowRoot!.querySelector<HTMLElement>('.arrow')!;
+        let handled = false;
+        let click: Event | undefined;
+        arrow.addEventListener('click', (e) => { handled = true; click = e; });
 
-        el.shadowRoot!.querySelector<HTMLElement>('.body')!.click();
+        expect(clickAndRoute(arrow)).to.equal(null);
+        expect(handled).to.equal(true);
+        expect(click!.defaultPrevented).to.equal(true);
+    });
 
-        expect(prevented).to.equal(false);
+    it('leaves native controls in an interactive component working', async () => {
+        const el = await createPreview(interactive(
+            '<details><summary>more</summary>text</details><input type="checkbox" id="box"><label for="box">tick</label>'));
+        const root = el.shadowRoot!;
+
+        expect(clickAndRoute(root.querySelector('summary')!)).to.equal(null);
+        expect(root.querySelector('details')!.open).to.equal(true);
+        expect(clickAndRoute(root.querySelector('input')!)).to.equal(null);
+        expect(root.querySelector('input')!.checked).to.equal(true);
+        expect(clickAndRoute(root.querySelector('label')!)).to.equal(null);
+        expect(root.querySelector('input')!.checked).to.equal(false);
+    });
+
+    it('never submits a form in an interactive component', async () => {
+        const el = await createPreview(interactive('<form action="/elsewhere"><button>Send</button></form>'));
+        const form = el.shadowRoot!.querySelector('form')!;
+        let submit: Event | undefined;
+        form.addEventListener('submit', (e) => { submit = e; });
+
+        clickAndRoute(form.querySelector('button')!);
+
+        // The click's own default is cancelled, so submit the way Enter in a text field does.
+        form.requestSubmit();
+        expect(submit!.defaultPrevented).to.equal(true);
+    });
+
+    it('lets a preview nested in an interactive wrapper still open its own editor', async () => {
+        const outer = await createPreview(interactive('<div class="area"></div>'));
+        const child = document.createElement(previewTag) as TestPreview;
+        child.editPath = '/edit-child';
+        outer.shadowRoot!.querySelector('.area')!.append(child);
+        child.responses = ['<p class="body">child</p>'];
+        await child.render_();
+        await child.updateComplete;
+
+        expect(clickAndRoute(child.shadowRoot!.querySelector('.body')!)).to.equal('/edit-child');
     });
 
     it('navigates an explicit preview link even inside an interactive wrapper', async () => {
@@ -299,5 +360,57 @@ describe('BlockPreviewBaseElement render events', () => {
         await el.updateComplete;
 
         expect(log).to.deep.equal([]);
+    });
+
+    it('describes the block in the event detail', async () => {
+        const el = await createPreview(['<p>one</p>', '<p>two</p>']);
+        el.contentKey = 'block-key';
+        let detail: BlockPreviewRenderedEventDetail | undefined;
+        el.addEventListener(BLOCK_PREVIEW_RENDERED_EVENT, (e) => { detail = (e as BlockPreviewRenderedEvent).detail; });
+
+        await el.render_();
+        await el.updateComplete;
+
+        expect(detail).to.deep.equal({
+            root: el.shadowRoot!.querySelector('a.block-preview-edit'),
+            contentKey: 'block-key',
+            contentElementTypeAlias: 'element',
+            blockEditorAlias: 'blocks',
+            documentKey: 'doc',
+        });
+    });
+
+    it('fires beforerender while the preview is still on the page when an error replaces it', async () => {
+        const el = await createPreview(['<p class="one">one</p>']);
+        const log = record(el);
+        let stillThere = false;
+        el.addEventListener(BLOCK_PREVIEW_BEFORE_RENDER_EVENT, (e) => {
+            stillThere = !!(e as BlockPreviewRenderedEvent).detail.root.querySelector('.one')?.isConnected;
+        });
+
+        el.fail = true;
+        await el.render_();
+        await el.updateComplete;
+
+        expect(el.shadowRoot!.querySelector('[role="alert"]')).to.exist;
+        expect(log).to.deep.equal(['before']);
+        expect(stillThere).to.equal(true);
+
+        el.fail = false;
+        await el.render_();
+        await el.updateComplete;
+
+        expect(log).to.deep.equal(['before', 'rendered']);
+    });
+
+    it('fires the pair once when stylesheets load after the preview', async () => {
+        const el = await createPreview(['<p>one</p>']);
+        const log = record(el);
+        el.sheets = ['/a.css'];
+
+        await Promise.all([el.loadSheets(), el.loadSheets()]);
+
+        expect(log).to.deep.equal(['before', 'rendered']);
+        expect(el.shadowRoot!.adoptedStyleSheets.filter((sheet) => sheet.cssRules.length === 0)).to.have.length(1);
     });
 });

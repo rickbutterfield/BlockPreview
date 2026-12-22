@@ -15,6 +15,9 @@ import { Debouncer, PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
  *  whose composed path passes through one of these did not target the block body. */
 const BLOCK_ACTION_ELEMENTS = ['UUI-ACTION-BAR', 'UMB-BLOCK-ACTION', 'UMB-BLOCK-SCALE-HANDLER'];
 
+/** Native controls whose own click behaviour (open, check, focus, play) must not be cancelled. */
+const NATIVE_CONTROLS = 'summary, label, select, textarea, video, audio, input:not([type="submit"], [type="image"])';
+
 /**
  * Decides whether a click should cancel the preview anchor's navigation.
  *
@@ -168,6 +171,16 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             event.preventDefault();
         }
     };
+
+    protected override willUpdate(changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
+        super.willUpdate(changedProperties);
+        // An error takes the preview off the page. Let scripts tear down while it is still there.
+        if (this._error && this.#morphedAnchor?.isConnected) {
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(this.#morphedAnchor));
+            this.#morphedAnchor = undefined;
+            this.#morphedMarkup = undefined;
+        }
+    }
 
     protected override updated(_changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
         super.updated(_changedProperties);
@@ -325,6 +338,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             const sheets = await Promise.all(
                 data.map(href => this._blockPreviewContext!.getOrCreateStylesheet(href))
             );
+            // Another call may have adopted them while these were loading.
+            if (this._stylesheetsAdopted) return;
             const shadowRoot = this.renderRoot as ShadowRoot;
             const anchor = this.#morphedAnchor;
             const showingPreview = !!anchor?.isConnected;
@@ -474,19 +489,33 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             return;
         }
 
-        // Interactive components (carousel arrows, tabs, …) opt out of opening the
-        // block editor: cancel the anchor's navigation but let their handlers run. Only
-        // the part of the path inside this block's own anchor counts, so a nested block
-        // sitting in a parent's interactive wrapper still opens its own editor.
+        // Interactive components (carousel arrows, tabs, …) opt out of opening the block editor.
         const ownIndex = event.currentTarget ? path.indexOf(event.currentTarget) : -1;
-        const insideOwnAnchor = ownIndex >= 0 ? path.slice(0, ownIndex) : path;
-        if (insideOwnAnchor.some(x => x instanceof Element && x.hasAttribute('data-block-preview-interactive'))) {
-            event.preventDefault();
+        const insideOwnAnchor = (ownIndex >= 0 ? path.slice(0, ownIndex) : path).filter(x => x instanceof Element);
+
+        // A nested block's preview has already handled its own click. Leave it alone, so a block
+        // sitting in this one's interactive wrapper still opens its own editor.
+        if (insideOwnAnchor.some(x => x.matches('a.block-preview-edit'))) return;
+
+        if (insideOwnAnchor.some(x => x.hasAttribute('data-block-preview-interactive'))) {
+            // Umbraco's router listens on window and follows the anchor even when the click's
+            // default was prevented, so the click has to stop here. The component's own handlers
+            // sit inside the anchor and have already run.
+            event.stopPropagation();
+            // A native control handles the click instead of the anchor, and cancelling would break it.
+            if (!insideOwnAnchor.some(x => x.matches(NATIVE_CONTROLS))) {
+                event.preventDefault();
+            }
             return;
         }
 
         // All other clicks fall through to the <a> element's default behavior,
         // which navigates to this block's edit workspace.
+    }
+
+    /** A form in a preview must never submit: that would navigate the back office away. */
+    protected _handleSubmit(event: Event) {
+        event.preventDefault();
     }
 
     // endregion
@@ -508,6 +537,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                             href=${ifDefined(this._blockContext.workspaceEditContentPath)}
                             @pointerdown=${this._handlePointerDown}
                             @click=${this._handleClick}
+                            @submit=${this._handleSubmit}
                             aria-label=${this.localize.term('blockPreview_editBlock')}
                             class="block-preview-edit"
 							title=${ifDefined(this._blockContext.contentElementTypeAlias)}
