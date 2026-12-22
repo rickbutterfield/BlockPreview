@@ -135,3 +135,67 @@ For example:
     <p>This content will only be shown to content editors in the back office!</p>
 }
 ```
+
+## JavaScript in previews
+Preview HTML is inserted into the back office as markup, so `<script>` tags inside your block views don't run there, and components that start up on page load (carousels, sliders, tabs, maps) never initialise. Each preview also lives inside a shadow root, so `document.querySelector` can't see it.
+
+To fix this, BlockPreview fires a `blockpreview:rendered` DOM event whenever a preview's HTML is put on the page, including each time an editor's change produces different markup. It bubbles and crosses shadow boundaries, so you can listen for it on `document`. `event.detail` contains:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `root` | `HTMLElement` | The element that wraps the freshly rendered preview HTML. Query inside this. |
+| `contentKey` | `string \| undefined` | The block's content key. |
+| `contentElementTypeAlias` | `string` | Alias of the block's element type. |
+| `blockEditorAlias` | `string` | Alias of the block editor property. |
+| `documentKey` | `string` | Key of the document being edited. |
+
+Re-renders are patched into the existing preview rather than replacing it, so the same elements are often kept. Their attributes and children are reset to match the new HTML from the server, though, which undoes anything your script added to them (extra classes, cloned slides, wrapper elements). So set components up again every time `blockpreview:rendered` fires.
+
+Just before a preview that is already on the page is updated, BlockPreview fires `blockpreview:beforerender` with the same `detail`. The DOM is still the one your components were built on at that point, so tear them down there (for example, call your library's `destroy()`). The pair also fires once when the preview's stylesheets finish loading after its HTML, so components that measured the unstyled markup get set up again. It fires again when a block is moved, such as by drag-sorting, because that takes its preview off the page and puts it back. If a refresh fails or returns no markup, `blockpreview:beforerender` fires on its own before the preview is taken away.
+
+Nothing fires when a preview leaves the page altogether, because its block was deleted, the editor was closed, or a parent block was rebuilt around it. If a component starts timers or listens on `window`, have it check `root.isConnected` and stop when that is `false`. Events aren't replayed either, so register your listeners as early as you can, as in the example below.
+
+Clicking a preview opens the block's editor. Add a `data-block-preview-interactive` attribute to a component's controls (or a wrapper around them) so that clicks there work the component instead. Links in the component don't open the editor either, unless you put `data-block-preview-link` on them. Only elements inside a block's own preview count, so a nested block in an interactive wrapper still opens its own editor. Buttons and form fields are disabled everywhere else in a preview, but stay enabled here, and native controls such as `<details>`, checkboxes and radio buttons keep working. Forms never submit. These clicks stop at the preview, and in a rich text block so do mouse presses, key presses, typing, and cut, copy and paste, so attach your handlers to elements inside `root` rather than to `document`.
+
+Load your script into the back office with a `backofficeEntryPoint` extension, for example in `App_Plugins/MySite/umbraco-package.json`:
+
+```json
+{
+  "name": "MySite.BlockPreviewScripts",
+  "extensions": [
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "MySite.BlockPreviewScripts",
+      "name": "MySite block preview scripts",
+      "js": "/App_Plugins/MySite/block-preview-scripts.js"
+    }
+  ]
+}
+```
+
+And in `App_Plugins/MySite/block-preview-scripts.js`:
+
+```js
+const carousels = new WeakMap();
+
+const isCarouselBlock = (event) => event.detail.contentElementTypeAlias === 'carouselBlock';
+
+export const onInit = () => {
+  document.addEventListener('blockpreview:beforerender', (event) => {
+    if (!isCarouselBlock(event)) return;
+    event.detail.root.querySelectorAll('[data-carousel]').forEach((element) => {
+      carousels.get(element)?.destroy();
+      carousels.delete(element);
+    });
+  });
+
+  document.addEventListener('blockpreview:rendered', (event) => {
+    if (!isCarouselBlock(event)) return;
+    event.detail.root.querySelectorAll('[data-carousel]').forEach((element) => {
+      carousels.set(element, initCarousel(element));
+    });
+  });
+};
+```
+
+Here `initCarousel` stands for whatever your front end already calls to start the component, returning an object with a `destroy()` method. In your block view, put `data-block-preview-interactive` on the carousel's arrows and dots. Any styles it needs must be in your [preview stylesheets](configuration.md#stylesheet-loading), because page-level CSS doesn't reach inside the preview's shadow root.
