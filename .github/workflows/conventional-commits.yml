@@ -1,0 +1,62 @@
+name: Conventional Commits
+
+# Fails when the PR title doesn't follow Conventional Commits, and warns about commits that don't.
+# Commits only warn so contributors never have to rewrite history: squash-merge those PRs instead,
+# which uses the PR title as the commit message.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches:
+      - "v5/dev"
+      - "v5/main"
+      - "v6/dev"
+      - "v6/main"
+      - "v7/dev"
+      - "v7/main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: PR title and commits
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22.12.0'
+        cache: 'npm'
+        cache-dependency-path: package-lock.json
+
+    - name: Install commitlint
+      run: npm ci --ignore-scripts
+
+    - name: Check PR title
+      env:
+        PR_TITLE: ${{ github.event.pull_request.title }}
+      run: printf '%s\n' "$PR_TITLE" | npx --no-install commitlint
+
+    - name: Check commit messages
+      if: ${{ !cancelled() }}
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        if ! output=$(npx --no-install commitlint --from "$BASE_SHA" --to "$HEAD_SHA" 2>&1); then
+          # Indent with a marker so commit text can't be read as a workflow command.
+          printf '%s\n' "$output" | sed 's/^/| /'
+          echo "::warning title=Squash-merge this PR::Some commits don't follow Conventional Commits. Squash-merging uses the PR title instead."
+        fi
