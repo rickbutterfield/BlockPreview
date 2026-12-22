@@ -853,21 +853,16 @@ namespace Umbraco.Community.BlockPreview.Controllers
             var service = HttpContext.RequestServices.GetRequiredService<PreviewDocumentValuesService>();
             PreviewDocumentValues? values = service.Get(userKey, key);
             if (values == null)
+            {
+                // The backoffice stores the values again and repeats the request when it sees this.
+                Response.Headers[Constants.Headers.DocumentValuesMissing] = "true";
                 return new PreviewContent(page, content);
+            }
 
-            // The values belong to the node. A saved node is both the page and the content, so they share one
-            // overlay. A new node's page is its parent, which is another document and is never overlaid, even when
-            // it has the same type. The stand-in that owns a new node's block data is overlaid, so it never shows
-            // another document's values.
-            bool contentIsNode = content != null && content.Key == nodeKey;
-            bool contentIsStandIn = content != null && !ReferenceEquals(content, page);
-            IPublishedContent? overlaidContent = contentIsNode || contentIsStandIn ? service.Apply(content!, values, culture) : content;
-
-            IPublishedContent? overlaidPage = page == null || page.Key != nodeKey ? page
-                : ReferenceEquals(page, content) ? overlaidContent
-                : service.Apply(page, values, culture);
-
-            return new PreviewContent(overlaidPage, overlaidContent);
+            return PreviewContentResolver.Overlay(
+                new PreviewContent(page, content),
+                nodeKey,
+                (document, isStandIn) => service.Apply(document, values, culture, isStandIn));
         }
 
         private PreviewContent GetPreviewContent(Guid? nodeKey, Guid? documentTypeUnique, Guid? parentKey)

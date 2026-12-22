@@ -121,7 +121,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     protected abstract observeBlockValue(): void;
 
     /** Call the appropriate BlockPreviewService API method and return the result. */
-    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown }>;
+    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown; documentValuesMissing?: boolean }>;
 
     /** Fetch stylesheet paths from the appropriate BlockPreviewService endpoint. */
     protected abstract fetchStylesheets(): Promise<string[] | undefined>;
@@ -372,18 +372,31 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         const requestId = ++this._requestId;
 
         try {
-            this._blockContext.documentValuesKey = this._documentValues
-                ? await this._blockPreviewContext!.getDocumentValuesKey(
-                    buildDocumentValuesPayload(this._documentValues, this._blockContext.culture))
-                : undefined;
+            if (!await this.#updateDocumentValuesKey(requestId)) return;
 
-            if (this._requestId !== requestId) return;
-
-            const { data, error } = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+            let result = await this._blockPreviewContext!.requestQueue.enqueue(() =>
                 this.callPreviewApi()
             );
 
             if (this._requestId !== requestId) return;
+
+            const missingKey = result.documentValuesMissing ? this._blockContext.documentValuesKey : undefined;
+            if (missingKey) {
+                // The server restarted, or dropped the values after a while. Store them again and retry
+                // once: without that, every later preview would silently render the saved values.
+                this._blockPreviewContext!.forgetDocumentValuesKey(missingKey);
+                if (!await this.#updateDocumentValuesKey(requestId)) return;
+
+                if (this._blockContext.documentValuesKey) {
+                    result = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+                        this.callPreviewApi()
+                    );
+
+                    if (this._requestId !== requestId) return;
+                }
+            }
+
+            const { data, error } = result;
 
             if (data != null) {
                 this._htmlMarkup = data;
@@ -402,6 +415,22 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this._isLoading = false;
             console.error('Block preview error:', error);
         }
+    }
+
+    /**
+     * Stores the document's unsaved values and puts their key on the block context.
+     * @returns {Promise<boolean>} False when a newer render started meanwhile. The key is left alone then,
+     * because that render may be queued and still has to send its own.
+     */
+    async #updateDocumentValuesKey(requestId: number): Promise<boolean> {
+        const key = this._documentValues
+            ? await this._blockPreviewContext!.getDocumentValuesKey(
+                buildDocumentValuesPayload(this._documentValues, this._blockContext.culture))
+            : undefined;
+
+        if (this._requestId !== requestId) return false;
+        this._blockContext.documentValuesKey = key;
+        return true;
     }
 
     /**

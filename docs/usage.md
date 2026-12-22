@@ -135,17 +135,19 @@ The parent usually has a different document type. A view that casts `Umbraco.Ass
 Once the document is saved, `Umbraco.AssignedContentItem` is the document itself.
 
 ## Unsaved changes
-Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved. The server keeps the last five sets of values for each backoffice user in memory for 20 minutes, and only that user's previews read them.
+Previews render with the values the editor holds, not only the saved ones. When you change the page's title, the blocks that show it update once you stop typing, before you save. The values run through the same property value converters as saved content, so `Model.Title` and `Value("title")` both return them. Nothing is saved. The server keeps the five most recently used sets of values for each backoffice user in memory for 20 minutes, and only that user's previews read them. If they are gone by the time a preview needs them, the backoffice sends them again.
 
 The unsaved values apply to the page and to the content that owns the block data, when it has the document's own type:
 
 - On a saved document, `Umbraco.AssignedContentItem` is the document with its unsaved values and name.
-- On a new document, `Umbraco.AssignedContentItem` is still its parent, as above. The other document of the same type that owns the block data gets the new document's values, so a preview never shows another page's values.
+- On a new document, `Umbraco.AssignedContentItem` is still its parent, as above. The other document of the same type that owns the block data gets the new document's name and values, and everything that hasn't been filled in yet is empty, so a preview never shows another page's values.
 
 A few values keep their saved state:
 
-- Block Grid, Block List, Single Block and Rich Text properties, since they hold blocks. The block being previewed always uses its unsaved value, and this way editing one block doesn't re-render every other block on the page.
-- Values for segments other than the default one.
+- Block Grid, Block List, Single Block and Rich Text properties, since they hold blocks. On a new document they are empty. The block being previewed always uses its unsaved value, and this way editing one block doesn't re-render every other block on the page.
+- Values for segments other than the default one, and for cultures other than the one being previewed.
+- The name returned by the `Name()` extension method. Use the `Name` property to get the unsaved one.
+- Everything, when the document's values are larger than 2 MB.
 
 A file that was just added to an upload field or image cropper may not show until the document is saved, because the preview never moves it into media storage.
 

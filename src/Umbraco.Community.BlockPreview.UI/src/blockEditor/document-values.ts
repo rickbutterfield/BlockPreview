@@ -55,13 +55,26 @@ export function buildDocumentValuesPayload(source: DocumentValuesSource, culture
     };
 }
 
+/** The largest request the store endpoint accepts. Mirrors `MaxRequestBytes` on the server. */
+export const MAX_DOCUMENT_VALUES_BYTES = 2 * 1024 * 1024;
+
+/**
+ * How many payloads to remember. Split view previews two cultures at once, each with its own payload.
+ * Stays below the number the server keeps per user, so remembering a key here rarely outlives it there.
+ */
+const MAX_REMEMBERED_PAYLOADS = 4;
+
+interface StoredValues {
+    promise: Promise<string | undefined>;
+    key?: string;
+}
+
 /**
  * Stores document values on the server once per distinct payload and shares the resulting key between every
  * preview that asks for it, including while the request is still in flight.
  */
 export class DocumentValuesSync {
-    #lastPayload?: string;
-    #lastKey?: Promise<string | undefined>;
+    #stored = new Map<string, StoredValues>();
 
     constructor(private readonly store: (body: string) => Promise<string | undefined>) {}
 
@@ -71,23 +84,44 @@ export class DocumentValuesSync {
         }
 
         const body = JSON.stringify(payload);
-        if (body === this.#lastPayload && this.#lastKey) {
-            return this.#lastKey;
+        const known = this.#stored.get(body);
+        if (known) {
+            // Most recently used last, so the oldest is the one dropped below.
+            this.#stored.delete(body);
+            this.#stored.set(body, known);
+            return known.promise;
         }
 
-        this.#lastPayload = body;
-        this.#lastKey = this.store(body)
-            .then((key) => key || undefined)
-            .catch(() => undefined);
+        // The body travels as a JSON string, so measure it escaped. The server would refuse it, every time.
+        if (new Blob([JSON.stringify(body)]).size > MAX_DOCUMENT_VALUES_BYTES) {
+            return Promise.resolve(undefined);
+        }
 
-        // Forget a failed store, so the next render tries again instead of reusing the failure.
-        this.#lastKey.then((key) => {
-            if (!key && this.#lastPayload === body) {
-                this.#lastPayload = undefined;
-                this.#lastKey = undefined;
-            }
-        });
+        const entry: StoredValues = {
+            promise: this.store(body)
+                .catch(() => undefined)
+                .then((key) => {
+                    entry.key = key || undefined;
+                    // Forget a failed store, so the next render tries again instead of reusing the failure.
+                    if (!entry.key && this.#stored.get(body) === entry) this.#stored.delete(body);
+                    return entry.key;
+                }),
+        };
+        this.#stored.set(body, entry);
+        if (this.#stored.size > MAX_REMEMBERED_PAYLOADS) {
+            this.#stored.delete(this.#stored.keys().next().value!);
+        }
 
-        return this.#lastKey;
+        return entry.promise;
+    }
+
+    /**
+     * Forgets a key the server no longer has, so the next `getKey` stores the values again. Previews that shared
+     * the key each report it; only the first report has an effect.
+     */
+    forget(key: string): void {
+        for (const [body, entry] of this.#stored) {
+            if (entry.key === key) this.#stored.delete(body);
+        }
     }
 }

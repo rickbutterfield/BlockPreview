@@ -21,21 +21,23 @@ namespace Umbraco.Community.BlockPreview.Helpers
         /// </summary>
         /// <param name="content">The saved content to overlay.</param>
         /// <param name="publishedValueFallback">The published value fallback.</param>
-        /// <param name="name">The editor's name for the document, or <c>null</c> to keep the saved name.</param>
+        /// <param name="name">The editor's name for the document. Blank keeps the saved name, unless the content is a stand-in.</param>
         /// <param name="createProperty">
-        /// Gets the property that replaces a saved one, given its property type. Returns <c>null</c> to keep the saved property.
+        /// Gets the property that replaces a saved one. Returns <c>null</c> to keep the saved property.
         /// </param>
+        /// <param name="isStandIn">Whether the content is another document, standing in for one that is not saved yet.</param>
         public UnsavedDocumentOverlay(
             IPublishedContent content,
             IPublishedValueFallback publishedValueFallback,
             string? name,
-            Func<IPublishedPropertyType, IPublishedProperty?> createProperty)
+            Func<IPublishedProperty, IPublishedProperty?> createProperty,
+            bool isStandIn = false)
             : base(content, publishedValueFallback)
         {
-            _name = string.IsNullOrWhiteSpace(name) ? null : name;
+            _name = !string.IsNullOrWhiteSpace(name) ? name : isStandIn ? string.Empty : null;
 
             _properties = content.Properties
-                .Select(property => createProperty(property.PropertyType) ?? property)
+                .Select(property => createProperty(property) ?? property)
                 .ToArray();
 
             _propertiesByAlias = _properties.ToDictionary(property => property.Alias, StringComparer.OrdinalIgnoreCase);

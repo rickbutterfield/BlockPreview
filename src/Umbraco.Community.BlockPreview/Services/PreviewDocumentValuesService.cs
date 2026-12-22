@@ -29,7 +29,7 @@ namespace Umbraco.Community.BlockPreview.Services
         internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(20);
 
         /// <summary>
-        /// The most document values kept per user. Each store replaces the oldest beyond this, so a user editing
+        /// The most document values kept per user. Each store replaces the least recently used beyond this, so a user editing
         /// for a long time, or posting in a loop, holds a bounded amount of memory. It leaves room for a few
         /// documents open in other tabs.
         /// </summary>
@@ -118,8 +118,12 @@ namespace Umbraco.Community.BlockPreview.Services
         /// <param name="content">The saved content.</param>
         /// <param name="values">The editor's unsaved values.</param>
         /// <param name="culture">The culture the preview renders in.</param>
+        /// <param name="isStandIn">
+        /// Whether <paramref name="content"/> is another document, standing in for one that is not saved yet. Nothing of
+        /// that document's own values shows then: a property the editor has not filled in is empty.
+        /// </param>
         /// <returns>The overlaid content, or <paramref name="content"/> when the values are for another document type.</returns>
-        public IPublishedContent Apply(IPublishedContent content, PreviewDocumentValues values, string? culture)
+        public IPublishedContent Apply(IPublishedContent content, PreviewDocumentValues values, string? culture, bool isStandIn = false)
         {
             if (content.ContentType.Key != values.DocumentTypeKey)
                 return content;
@@ -157,12 +161,22 @@ namespace Umbraco.Community.BlockPreview.Services
 
             // A detached element of the document's type converts the values with the normal value converters.
             var element = new PublishedElement(content.ContentType, Guid.NewGuid(), sourceValues, previewing: true, PropertyCacheLevel.None, variationContext, _cacheManager);
+            PublishedElement? blank = isStandIn
+                ? new PublishedElement(content.ContentType, Guid.NewGuid(), [], previewing: true, PropertyCacheLevel.None, variationContext, _cacheManager)
+                : null;
 
             var overlay = new UnsavedDocumentOverlay(
                 content,
                 _publishedValueFallback,
                 name,
-                propertyType => sourceValues.ContainsKey(propertyType.Alias) ? element.GetProperty(propertyType.Alias) : null);
+                property =>
+                {
+                    IPublishedProperty saved = blank?.GetProperty(property.Alias) ?? property;
+                    return sourceValues.ContainsKey(property.Alias) && element.GetProperty(property.Alias) is IPublishedProperty unsaved
+                        ? new UnsavedDocumentProperty(saved, unsaved, _variationContextAccessor, culture)
+                        : saved;
+                },
+                isStandIn);
 
             // Wrap the overlay in the generated model, so views that cast the page to it keep working.
             return _publishedModelFactory.CreateModel(overlay) as IPublishedContent ?? overlay;
@@ -214,7 +228,7 @@ namespace Umbraco.Community.BlockPreview.Services
             => string.Format(Constants.CacheKeys.DocumentValues, userKey);
 
         /// <summary>
-        /// One user's most recent document values, oldest first. Callers lock it.
+        /// One user's most recently used document values, least recent first. Callers lock it.
         /// </summary>
         private sealed class UserEntries
         {
@@ -228,7 +242,20 @@ namespace Umbraco.Community.BlockPreview.Services
             }
 
             public PreviewDocumentValues? Get(Guid key)
-                => _entries.FirstOrDefault(entry => entry.Key == key).Values;
+            {
+                for (LinkedListNode<(Guid Key, PreviewDocumentValues Values)>? node = _entries.First; node != null; node = node.Next)
+                {
+                    if (node.Value.Key != key)
+                        continue;
+
+                    // Values that are still in use outlive ones that are not.
+                    _entries.Remove(node);
+                    _entries.AddLast(node);
+                    return node.Value.Values;
+                }
+
+                return null;
+            }
         }
     }
 }

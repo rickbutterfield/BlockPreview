@@ -63,6 +63,17 @@
         }
 
         /// <summary>
+        /// Response headers.
+        /// </summary>
+        internal static class Headers
+        {
+            /// <summary>
+            /// Set on a preview when the server no longer has the unsaved document values it was asked to use.
+            /// </summary>
+            public const string DocumentValuesMissing = "Block-Preview-Document-Values-Missing";
+        }
+
+        /// <summary>
         /// Error message templates.
         /// </summary>
         public static partial class ErrorMessages

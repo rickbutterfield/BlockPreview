@@ -27,19 +27,23 @@ class TestHostElement extends UmbLitElement {}
 const testHostTag = defineCE(TestHostElement);
 const previewTag = defineCE(class extends BlockListPreviewCustomView {});
 
-function createBlockPreviewContextFake(host: HTMLElement, stored: DocumentValuesPayload[]) {
+type StoreDelay = (storeNumber: number) => Promise<void>;
+
+function createBlockPreviewContextFake(host: HTMLElement, stored: DocumentValuesPayload[], storeDelay: StoreDelay, queueGate: () => Promise<void>) {
     const sync = new DocumentValuesSync(async (body) => {
-        stored.push(JSON.parse(body));
-        return `key-${stored.length}`;
+        const number = stored.push(JSON.parse(body));
+        await storeDelay(number);
+        return `key-${number}`;
     });
     return {
         getUnique: () => '',
         setUnique: (_u: string) => {},
         getDocumentTypeUnique: () => '',
         setDocumentTypeUnique: (_d: string) => {},
-        requestQueue: { enqueue: <T>(fn: () => Promise<T>) => fn() },
+        requestQueue: { enqueue: async <T>(fn: () => Promise<T>) => { await queueGate(); return fn(); } },
         getOrCreateStylesheet: (_href: string) => Promise.resolve(new CSSStyleSheet()),
         getDocumentValuesKey: (payload: DocumentValuesPayload | undefined) => sync.getKey(payload),
+        forgetDocumentValuesKey: (key: string) => sync.forget(key),
         getHostElement: () => host,
     };
 }
@@ -94,6 +98,9 @@ describe('block list preview with unsaved document values', () => {
     let root: TestHostElement;
     let previewQueries: { documentValuesKey?: string }[];
     let stored: DocumentValuesPayload[];
+    let missingKeys: string[];
+    let storeDelay: StoreDelay;
+    let queueGate: () => Promise<void>;
     const originalPreviewListBlock = BlockPreviewService.previewListBlock;
     const originalGetListStylesheets = BlockPreviewService.getListStylesheets;
 
@@ -103,9 +110,14 @@ describe('block list preview with unsaved document values', () => {
     beforeEach(() => {
         previewQueries = [];
         stored = [];
+        missingKeys = [];
+        storeDelay = async () => {};
+        queueGate = async () => {};
         BlockPreviewService.previewListBlock = ((options: { query: { documentValuesKey?: string } }) => {
             previewQueries.push(options.query);
-            return Promise.resolve({ data: '<div>preview</div>' });
+            const missing = missingKeys.includes(options.query.documentValuesKey ?? '');
+            const headers = new Headers(missing ? { 'Block-Preview-Document-Values-Missing': 'true' } : {});
+            return Promise.resolve({ data: `<div>${options.query.documentValuesKey}</div>`, response: new Response(null, { headers }) });
         }) as never;
         BlockPreviewService.getListStylesheets = (() => Promise.resolve({ data: [] })) as never;
     });
@@ -118,7 +130,7 @@ describe('block list preview with unsaved document values', () => {
 
     async function mount(values: UmbArrayState<Value>) {
         root = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
-        root.provideContext(BLOCK_PREVIEW_CONTEXT, createBlockPreviewContextFake(root, stored) as never);
+        root.provideContext(BLOCK_PREVIEW_CONTEXT, createBlockPreviewContextFake(root, stored, (n) => storeDelay(n), () => queueGate()) as never);
         root.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(root, values) as never);
         root.provideContext(UMB_BLOCK_LIST_ENTRY_CONTEXT, createListEntryFake(root) as never);
         root.provideContext(UMB_BLOCK_LIST_MANAGER_CONTEXT, createListManagerFake(root) as never);
@@ -161,5 +173,46 @@ describe('block list preview with unsaved document values', () => {
         const reRendered = await waitForCondition(() => previewQueries.length > 1, DOCUMENT_VALUES_RENDER_DELAY + 300);
 
         expect(reRendered, `expected a single preview request, got ${previewQueries.length}`).to.be.false;
+    });
+
+    it('stores the values again and retries when the server no longer has them', async () => {
+        missingKeys = ['key-1'];
+        await mount(new UmbArrayState<Value>([title('Draft'), blocks(1)], (x) => x.alias));
+
+        expect(await waitForCondition(() => previewQueries.length > 1)).to.be.true;
+        expect(previewQueries.map((query) => query.documentValuesKey)).to.deep.equal(['key-1', 'key-2']);
+        expect(stored[1]).to.deep.equal(stored[0]);
+    });
+
+    it('retries only once when the values go missing again', async () => {
+        missingKeys = ['key-1', 'key-2', 'key-3'];
+        await mount(new UmbArrayState<Value>([title('Draft'), blocks(1)], (x) => x.alias));
+
+        await waitForCondition(() => previewQueries.length > 2, 400);
+
+        expect(previewQueries).to.have.length(2);
+    });
+
+    it('sends the newest key when an older store answers last and the newer render is still queued', async () => {
+        const values = new UmbArrayState<Value>([title('One'), blocks(1)], (x) => x.alias);
+        await mount(values);
+        await waitForCondition(() => previewQueries.length > 0);
+
+        let answerOlder!: () => void;
+        let openQueue!: () => void;
+        storeDelay = (number) => number === 2 ? new Promise((resolve) => { answerOlder = resolve; }) : Promise.resolve();
+        queueGate = () => new Promise((resolve) => { openQueue = resolve; });
+
+        values.setValue([title('Two'), blocks(1)]);
+        await waitForCondition(() => stored.length === 2);
+        values.setValue([title('Three'), blocks(1)]);
+        await waitForCondition(() => !!openQueue);
+        answerOlder();
+        await new Promise((r) => setTimeout(r, 20));
+        openQueue();
+        await waitForCondition(() => previewQueries.length > 1);
+
+        expect(previewQueries).to.have.length(2);
+        expect(previewQueries[1].documentValuesKey).to.equal('key-3');
     });
 });

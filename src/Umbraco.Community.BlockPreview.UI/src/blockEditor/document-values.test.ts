@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { buildDocumentValuesPayload, DocumentValuesSync, DocumentValuesSource } from './document-values';
+import { buildDocumentValuesPayload, DocumentValuesSync, DocumentValuesSource, MAX_DOCUMENT_VALUES_BYTES } from './document-values';
 
 /**
  * The editor's unsaved document values are overlaid on the server, so previews render what the editor
@@ -86,5 +86,36 @@ describe('DocumentValuesSync', () => {
         const sync = new DocumentValuesSync(async () => 'key');
 
         expect(await sync.getKey(undefined)).to.equal(undefined);
+    });
+
+    it('stores again once a key is forgotten, and only once for every preview that reports it', async () => {
+        let calls = 0;
+        const sync = new DocumentValuesSync(async () => `key-${++calls}`);
+        await sync.getKey(payload('a'));
+
+        sync.forget('key-1');
+        expect(await sync.getKey(payload('a'))).to.equal('key-2');
+        sync.forget('key-1');
+        expect(await sync.getKey(payload('a'))).to.equal('key-2');
+        expect(calls).to.equal(2);
+    });
+
+    it('remembers both payloads of a split view', async () => {
+        let calls = 0;
+        const sync = new DocumentValuesSync(async () => `key-${++calls}`);
+
+        for (const title of ['english', 'dansk', 'english', 'dansk']) {
+            await sync.getKey(payload(title));
+        }
+
+        expect(calls).to.equal(2);
+    });
+
+    it('does not send values the server would refuse for their size', async () => {
+        let calls = 0;
+        const sync = new DocumentValuesSync(async () => `key-${++calls}`);
+
+        expect(await sync.getKey(payload('x'.repeat(MAX_DOCUMENT_VALUES_BYTES)))).to.equal(undefined);
+        expect(calls).to.equal(0);
     });
 });

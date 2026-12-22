@@ -1,5 +1,6 @@
 using Moq;
 using NUnit.Framework;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Community.BlockPreview.Helpers;
 
@@ -35,7 +36,7 @@ public class UnsavedDocumentOverlayTests
             Content(savedTitle, savedSummary).Object,
             Mock.Of<IPublishedValueFallback>(),
             name: null,
-            propertyType => propertyType.Alias == "title" ? unsavedTitle : null);
+            property => property.Alias == "title" ? unsavedTitle : null);
 
         Assert.That(overlay.GetProperty("title"), Is.SameAs(unsavedTitle));
         Assert.That(overlay.GetProperty("TITLE"), Is.SameAs(unsavedTitle));
@@ -62,5 +63,21 @@ public class UnsavedDocumentOverlayTests
         var overlay = new UnsavedDocumentOverlay(content.Object, Mock.Of<IPublishedValueFallback>(), null, _ => null);
 
         Assert.That(overlay.Unwrap(), Is.SameAs(content.Object));
+    }
+
+    [TestCase(null, null, "unsaved")]
+    [TestCase("en-US", null, "unsaved")]
+    [TestCase("da-DK", null, "saved")]
+    [TestCase("en-US", "vip", "saved")]
+    public void Property_ReturnsTheUnsavedValueOnlyForItsOwnCultureAndTheDefaultSegment(string? culture, string? segment, string expected)
+    {
+        var propertyType = Mock.Of<IPublishedPropertyType>(x => x.Alias == "title" && x.Variations == ContentVariation.CultureAndSegment);
+        IPublishedProperty Returning(string value) => Mock.Of<IPublishedProperty>(x =>
+            x.Alias == "title" && x.PropertyType == propertyType && x.GetValue(It.IsAny<string?>(), It.IsAny<string?>()) == value);
+        var accessor = Mock.Of<IVariationContextAccessor>(x => x.VariationContext == new VariationContext("en-US", null));
+
+        var property = new UnsavedDocumentProperty(Returning("saved"), Returning("unsaved"), accessor, "en-US");
+
+        Assert.That(property.GetValue(culture, segment), Is.EqualTo(expected));
     }
 }

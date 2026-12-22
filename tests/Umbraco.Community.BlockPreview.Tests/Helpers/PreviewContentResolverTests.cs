@@ -129,4 +129,57 @@ public class PreviewContentResolverAuthorizeTests
 
         Assert.That(result, Is.EqualTo(new PreviewContent(null, null)));
     }
+
+    private static readonly Guid OverlayNodeKey = Guid.NewGuid();
+
+    private static IPublishedContent Document(Guid key) => Mock.Of<IPublishedContent>(x => x.Key == key);
+
+    [Test]
+    public void Overlay_OnASavedNode_SharesOneOverlayBetweenThePageAndTheContent()
+    {
+        IPublishedContent node = Document(OverlayNodeKey);
+        IPublishedContent overlaid = Document(OverlayNodeKey);
+        var calls = new List<(IPublishedContent, bool)>();
+
+        PreviewContent result = PreviewContentResolver.Overlay(new PreviewContent(node, node), OverlayNodeKey, (content, isStandIn) =>
+        {
+            calls.Add((content, isStandIn));
+            return overlaid;
+        });
+
+        Assert.That(calls, Is.EqualTo(new[] { (node, false) }));
+        Assert.That(result.Page, Is.SameAs(overlaid));
+        Assert.That(result.Content, Is.SameAs(overlaid));
+    }
+
+    [Test]
+    public void Overlay_OnANewNode_OverlaysTheStandInAndNeverTheParent()
+    {
+        IPublishedContent parent = Document(Guid.NewGuid());
+        IPublishedContent standIn = Document(Guid.NewGuid());
+        IPublishedContent overlaid = Document(Guid.NewGuid());
+        var calls = new List<(IPublishedContent, bool)>();
+
+        PreviewContent result = PreviewContentResolver.Overlay(new PreviewContent(parent, standIn), OverlayNodeKey, (content, isStandIn) =>
+        {
+            calls.Add((content, isStandIn));
+            return overlaid;
+        });
+
+        Assert.That(calls, Is.EqualTo(new[] { (standIn, true) }));
+        Assert.That(result.Page, Is.SameAs(parent));
+        Assert.That(result.Content, Is.SameAs(overlaid));
+    }
+
+    [Test]
+    public void Overlay_WhenTheParentOwnsTheBlockData_ChangesNothing()
+    {
+        IPublishedContent parent = Document(Guid.NewGuid());
+
+        PreviewContent result = PreviewContentResolver.Overlay(new PreviewContent(parent, parent), OverlayNodeKey, (_, _) =>
+            throw new InvalidOperationException("the parent must not be overlaid"));
+
+        Assert.That(result.Page, Is.SameAs(parent));
+        Assert.That(result.Content, Is.SameAs(parent));
+    }
 }

@@ -32,11 +32,19 @@ export interface StylesheetQuery {
     nodeKey: string;
 }
 
+/** Set by the server when it no longer has the document values a preview asked for. */
+const DOCUMENT_VALUES_MISSING_HEADER = 'Block-Preview-Document-Values-Missing';
+
+export type PreviewResponse = UmbDataSourceResponse<string> & {
+    /** The server no longer had the values behind `documentValuesKey`, and rendered the saved ones. */
+    documentValuesMissing?: boolean;
+};
+
 export interface IPreviewDataSource {
-    previewGridBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>>;
-    previewListBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>>;
-    previewSingleBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>>;
-    previewRichTextMarkup(body: string, query: RtePreviewQuery): Promise<UmbDataSourceResponse<string>>;
+    previewGridBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse>;
+    previewListBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse>;
+    previewSingleBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse>;
+    previewRichTextMarkup(body: string, query: RtePreviewQuery): Promise<PreviewResponse>;
     getGridStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
     getListStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
     getSingleBlockStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>>;
@@ -51,20 +59,26 @@ export class PreviewDataSource implements IPreviewDataSource {
         this.#host = host;
     }
 
-    async previewGridBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>> {
-        return await tryExecute(this.#host, BlockPreviewService.previewGridBlock({ body, query }));
+    async #preview(request: Promise<{ data: string; response?: Response }>): Promise<PreviewResponse> {
+        const result = await tryExecute(this.#host, request);
+        const response = (result as { response?: Response }).response;
+        return { ...result, documentValuesMissing: response?.headers.get(DOCUMENT_VALUES_MISSING_HEADER) === 'true' };
     }
 
-    async previewListBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>> {
-        return await tryExecute(this.#host, BlockPreviewService.previewListBlock({ body, query }));
+    async previewGridBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse> {
+        return await this.#preview(BlockPreviewService.previewGridBlock({ body, query }));
     }
 
-    async previewSingleBlock(body: string, query: BlockPreviewQuery): Promise<UmbDataSourceResponse<string>> {
-        return await tryExecute(this.#host, BlockPreviewService.previewSingleBlock({ body, query }));
+    async previewListBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse> {
+        return await this.#preview(BlockPreviewService.previewListBlock({ body, query }));
     }
 
-    async previewRichTextMarkup(body: string, query: RtePreviewQuery): Promise<UmbDataSourceResponse<string>> {
-        return await tryExecute(this.#host, BlockPreviewService.previewRichTextMarkup({ body, query }));
+    async previewSingleBlock(body: string, query: BlockPreviewQuery): Promise<PreviewResponse> {
+        return await this.#preview(BlockPreviewService.previewSingleBlock({ body, query }));
+    }
+
+    async previewRichTextMarkup(body: string, query: RtePreviewQuery): Promise<PreviewResponse> {
+        return await this.#preview(BlockPreviewService.previewRichTextMarkup({ body, query }));
     }
 
     async getGridStylesheets(query: StylesheetQuery): Promise<UmbDataSourceResponse<string[]>> {
@@ -84,6 +98,7 @@ export class PreviewDataSource implements IPreviewDataSource {
     }
 
     async storeDocumentValues(body: string): Promise<UmbDataSourceResponse<string>> {
-        return await tryExecute(this.#host, BlockPreviewService.storeDocumentValues({ body }));
+        // The preview falls back to the saved values, so a failure is not worth a notification.
+        return await tryExecute(this.#host, BlockPreviewService.storeDocumentValues({ body }), { disableNotifications: true });
     }
 }

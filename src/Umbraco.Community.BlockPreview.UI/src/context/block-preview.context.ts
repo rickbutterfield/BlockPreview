@@ -39,6 +39,11 @@ export class BlockPreviewContext extends UmbControllerBase {
         return this.#documentValuesSync.getKey(payload);
     }
 
+    /** Forgets a key the server no longer has. The next `getDocumentValuesKey` stores the values again. */
+    forgetDocumentValuesKey(key: string): void {
+        this.#documentValuesSync.forget(key);
+    }
+
     getUnique(): string {
         return this.#unique.getValue();
     }
