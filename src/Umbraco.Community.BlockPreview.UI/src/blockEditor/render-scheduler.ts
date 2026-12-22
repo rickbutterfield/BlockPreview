@@ -71,8 +71,15 @@ export function decideGridRenderTrigger(
     return { kind: 'none' };
 }
 
+/**
+ * How long a preview waits after the last content/settings change before asking the
+ * server for fresh markup. Typing in a block workspace changes the value on every
+ * keystroke; without this, each one queued its own render request.
+ */
+export const PREVIEW_REFRESH_DEBOUNCE_MS = 300;
+
 /** Replaces an inline `setTimeout`/`clearTimeout` pair with a named, testable debounce. */
-export class ResizeDebouncer {
+export class Debouncer {
     #timer?: ReturnType<typeof setTimeout>;
 
     schedule(delayMs: number, fn: () => void): void {
@@ -84,3 +91,6 @@ export class ResizeDebouncer {
         clearTimeout(this.#timer);
     }
 }
+
+/** The Block Grid resize debounce. Kept as its own name for existing call sites. */
+export class ResizeDebouncer extends Debouncer {}
