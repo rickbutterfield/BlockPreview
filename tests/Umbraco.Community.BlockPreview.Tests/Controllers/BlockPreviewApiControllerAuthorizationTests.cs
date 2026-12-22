@@ -36,6 +36,8 @@ namespace Umbraco.Community.BlockPreview.Tests.Controllers;
 public class BlockPreviewApiControllerAuthorizationTests
 {
     private static readonly Guid NodeKey = Guid.NewGuid();
+    private static readonly Guid ParentKey = Guid.NewGuid();
+    private static readonly Guid UnsavedKey = Guid.NewGuid();
 
     private Mock<IBlockPreviewService> _previewService = null!;
     private Mock<IBlockPreviewRequestEnricher> _requestEnricher = null!;
@@ -54,6 +56,7 @@ public class BlockPreviewApiControllerAuthorizationTests
         IPublishedContent document = Mock.Of<IPublishedContent>(x => x.Key == NodeKey);
         var contentCache = new Mock<IPublishedContentCache>();
         contentCache.Setup(x => x.GetById(true, NodeKey)).Returns(document);
+        contentCache.Setup(x => x.GetById(true, ParentKey)).Returns(Mock.Of<IPublishedContent>(x => x.Key == ParentKey));
 
         var umbracoContext = new Mock<IUmbracoContext>();
         umbracoContext.SetupGet(x => x.Content).Returns(contentCache.Object);
@@ -118,12 +121,16 @@ public class BlockPreviewApiControllerAuthorizationTests
             .Where(method => method.GetParameters().Any(parameter => parameter.Name == "nodeKey"))
             .Select(method => new TestCaseData(method).SetArgDisplayNames(method.Name));
 
-    private Task<IActionResult> Call(MethodInfo endpoint)
+    private static IEnumerable<TestCaseData> ParentEndpoints()
+        => DocumentEndpoints().Where(data => ((MethodInfo)data.Arguments[0]!).GetParameters().Any(parameter => parameter.Name == "parentKey"));
+
+    private Task<IActionResult> Call(MethodInfo endpoint, Guid? nodeKey = null, Guid? parentKey = null)
     {
         object?[] arguments = endpoint.GetParameters()
             .Select(parameter => parameter.Name switch
             {
-                "nodeKey" => NodeKey,
+                "nodeKey" => nodeKey ?? NodeKey,
+                "parentKey" => parentKey,
                 "blockData" => "{}",
                 "culture" => "en-US",
                 _ when parameter.HasDefaultValue && parameter.DefaultValue != null => parameter.DefaultValue,
@@ -171,5 +178,23 @@ public class BlockPreviewApiControllerAuthorizationTests
         Assert.That(_authorizedPolicy, Is.EqualTo(AuthorizationPolicies.ContentPermissionByResource));
         Assert.That(resource?.PermissionsToCheck, Is.EquivalentTo(new[] { ActionBrowse.ActionLetter }));
         Assert.That(resource?.ContentKeys, Is.EquivalentTo(new Guid?[] { NodeKey }));
+    }
+
+    [Test]
+    public void ParentEndpoints_AreFound()
+        => Assert.That(ParentEndpoints().Count(), Is.EqualTo(4));
+
+    /// <summary>A made-up node key must not give access to a document named as its parent.</summary>
+    [TestCaseSource(nameof(ParentEndpoints))]
+    public async Task WithUnsavedNodeUnderAForbiddenParent_Returns403AndRendersNothing(MethodInfo endpoint)
+    {
+        _canBrowse = false;
+
+        IActionResult result = await Call(endpoint, UnsavedKey, ParentKey);
+
+        Assert.That((result as IStatusCodeActionResult)?.StatusCode, Is.EqualTo(StatusCodes.Status403Forbidden));
+        Assert.That((_authorizedResource as ContentPermissionResource)?.ContentKeys, Is.EquivalentTo(new Guid?[] { ParentKey }));
+        Assert.That(_previewService.Invocations, Is.Empty);
+        Assert.That(_requestEnricher.Invocations, Is.Empty);
     }
 }
