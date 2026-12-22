@@ -1,0 +1,17 @@
+#!/bin/sh
+# Checks the commit message against commitlint.config.mjs.
+# If commitlint can't run, it warns and lets the commit through: the pull request check still applies.
+
+bin="node_modules/.bin/commitlint"
+
+# A linked worktree usually has no node_modules of its own, so use the main checkout's.
+if [ ! -f "$bin" ]; then
+    bin="$(git rev-parse --git-common-dir)/../node_modules/.bin/commitlint"
+fi
+
+if [ ! -f "$bin" ] || ! command -v node >/dev/null 2>&1; then
+    echo "warning: commit message not checked. Run 'npm run setup' in the main checkout to install commitlint." >&2
+    exit 0
+fi
+
+"$bin" --config commitlint.config.mjs --edit "$1"

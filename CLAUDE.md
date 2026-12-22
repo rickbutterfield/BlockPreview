@@ -99,9 +99,16 @@ The published version comes from `version.json` on the tagged commit, not from t
 - Feature branches merged via PR to `v7/dev`
 - The `v5/*` and `v6/*` branches are parallel lines for Umbraco 17 and 18. Fixes that apply to both are ported across.
 
+**Commit messages and PR titles:** [Conventional Commits](https://www.conventionalcommits.org/), `<type>(<optional scope>): <description>`
+- Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `revert`, plus `release` for release PRs (`release: 5.7.0`). Add `!` for a breaking change.
+- Rules live in `commitlint.config.mjs`. The `commit-msg` hook in `.githooks` uses them locally (turn it on once per clone with `npm run setup` in the repo root), and `conventional-commits.yml` uses them on PRs: a bad title fails, bad commits only warn.
+- When the check warns about commits, squash-merge the PR so its title becomes the commit message.
+- Ports keep the original title and commit messages, so `fix: ...` rather than `Port #413 to v6: ...`.
+
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 6a4fc7c because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
+- `conventional-commits.yml` - Checks PR titles and commit messages
 
 **Contributing:** See `.github/CONTRIBUTING.md`
 - Fork repository, create PR with changes
