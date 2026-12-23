@@ -64,5 +64,12 @@ namespace Umbraco.Cms.Web.Common.PublishedModels
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
 		[ImplementPropertyType("contrast")]
 		public virtual global::Umbraco.Cms.Core.PropertyEditors.ValueConverters.ColorPickerValueConverter.PickedColor Contrast => this.Value<global::Umbraco.Cms.Core.PropertyEditors.ValueConverters.ColorPickerValueConverter.PickedColor>(_publishedValueFallback, "contrast");
+
+		///<summary>
+		/// Remove padding: Puts nested blocks flush with the edges of the section
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "18.0.0+c087ce9")]
+		[ImplementPropertyType("removePadding")]
+		public virtual bool RemovePadding => this.Value<bool>(_publishedValueFallback, "removePadding");
 	}
 }
