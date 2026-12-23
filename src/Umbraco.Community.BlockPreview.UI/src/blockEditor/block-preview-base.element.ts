@@ -4,8 +4,9 @@ import { BlockContext } from './types';
 import { sanitizePreviewMarkup } from './preview-markup-sanitizer';
 import { BlockPreviewEventDetail, dispatchBlockPreviewBeforeRender, dispatchBlockPreviewRendered } from './preview-rendered-event';
 import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
-import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType, type UmbBlockExposeModel } from '@umbraco-cms/backoffice/block';
+import { UMB_BLOCK_MANAGER_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType, type UmbBlockExposeModel } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
+import { UmbContextConsumer } from '@umbraco-cms/backoffice/context-api';
 import { UMB_PARENT_ENTITY_CONTEXT } from '@umbraco-cms/backoffice/entity';
 import type { Observable } from '@umbraco-cms/backoffice/external/rxjs';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
@@ -76,8 +77,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
      * The content type that OWNS the block-editor property being previewed.
      * For a top-level block editor this is the document type; but when the block
      * editor is nested inside an element type, the property is declared on that
-     * element type — from the nearest block workspace — not on the root document.
-     * Undefined until (and unless) a nearest block workspace is resolved.
+     * element type — from the block workspace the editor sits in — not on the root document.
+     * Undefined until (and unless) that block workspace is resolved.
      */
     protected _ownerContentTypeUnique?: string;
 
@@ -139,6 +140,9 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
      */
     #refreshPending = false;
 
+    /** Finds the block workspace the block editor sits in, starting from the editor's own element. */
+    #ownerWorkspaceConsumer?: UmbContextConsumer<typeof UMB_BLOCK_WORKSPACE_CONTEXT.TYPE>;
+
     /** The preview anchor. Lit renders it empty; its children are morphed in by hand. */
     @query('a.block-preview-edit')
     private _previewAnchor?: HTMLAnchorElement | null;
@@ -170,7 +174,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this.consumeContext(BLOCK_PREVIEW_CONTEXT, async (context) => {
             this._blockPreviewContext = context;
             // Shared across all block types: resolve the owning content type from the
-            // nearest block workspace when nested, so no individual view can silently
+            // block workspace around the editor when nested, so no individual view can silently
             // miss it. Harmless for top-level previews (no block workspace to observe).
             this.observeOwnerContentType();
             this.observeParentEntity();
@@ -336,14 +340,33 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     /**
-     * Observe the nearest block workspace to resolve the content type that owns the
-     * block-editor property. The document/node key still comes from the content
-     * workspace (see #297); only the owning content type differs when nested.
+     * Observe the block workspace the block editor sits in, to resolve the content type that owns
+     * the block-editor property. The document/node key still comes from the content workspace
+     * (see #297); only the owning content type differs when nested.
+     *
+     * The lookup starts from the editor's own element, not from this preview. A block with inline
+     * editing on hosts a block workspace around its areas, so for a block in one of those areas the
+     * workspace nearest the preview is that block's, which doesn't own the editor (#151).
      */
     protected observeOwnerContentType() {
-        this.consumeContext(UMB_BLOCK_WORKSPACE_CONTEXT, (context) => {
-            if (!context) return;
-            this.observe(context.content.structure.contentTypeUniques, (contentTypeUniques) => {
+        this.consumeContext(UMB_BLOCK_MANAGER_CONTEXT, (manager) => {
+            this.#ownerWorkspaceConsumer?.destroy();
+            this.#ownerWorkspaceConsumer = undefined;
+            if (!manager) return;
+
+            this.#ownerWorkspaceConsumer = new UmbContextConsumer(
+                manager.getHostElement(),
+                UMB_BLOCK_WORKSPACE_CONTEXT,
+                (context) => this.#observeOwnerWorkspace(context),
+            );
+            this.#ownerWorkspaceConsumer.hostConnected();
+        });
+    }
+
+    #observeOwnerWorkspace(context: typeof UMB_BLOCK_WORKSPACE_CONTEXT.TYPE | undefined) {
+        this.observe(
+            context?.content.structure.contentTypeUniques,
+            (contentTypeUniques) => {
                 const owner = contentTypeUniques?.[0];
                 if (!owner || owner === this._ownerContentTypeUnique) return;
                 this._ownerContentTypeUnique = owner;
@@ -357,8 +380,9 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                 if (this._workspaceContextResolved) {
                     this.renderBlockPreview();
                 }
-            });
-        });
+            },
+            '_observeOwnerContentType',
+        );
     }
 
     /**
@@ -442,7 +466,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                         this._blockContext.unique = this.extractUniqueFromWorkspacePath(this._blockContext.workspaceEditContentPath);
                     }
 
-                    this._blockContext.documentTypeUnique = documentTypeUnique;
+                    this._blockContext.documentTypeUnique = this._ownerContentTypeUnique ?? documentTypeUnique;
                     this.observeBlockValue();
                     await this.fetchAndLoadStylesheets();
                 });
