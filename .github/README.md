@@ -1,132 +1,65 @@
 # BlockPreview
 [![Platform](https://img.shields.io/badge/Umbraco-19-%233544B1?style=flat&logo=umbraco)](https://umbraco.com/products/umbraco-cms/)
 [![NuGet](https://img.shields.io/nuget/v/Umbraco.Community.BlockPreview.svg)](https://www.nuget.org/packages/Umbraco.Community.BlockPreview/)
-[![GitHub](https://img.shields.io/github/license/rickbutterfield/Umbraco.Community.BlockPreview)](https://github.com/rickbutterfield/Umbraco.Community.BlockPreview/blob/develop/LICENSE)
+[![License](https://img.shields.io/github/license/rickbutterfield/BlockPreview)](https://github.com/rickbutterfield/BlockPreview/blob/v7/main/LICENSE)
 
-**BlockPreview** enables easy to use rich HTML backoffice previews for the Umbraco Block Grid, Block List and Rich Text editors, with full support for both Razor views and ViewComponents.
+**BlockPreview** shows rich HTML previews of your blocks in the Umbraco backoffice. It works with the Block Grid, Block List and Rich Text editors, and with both Razor views and ViewComponents.
 
-<img src="https://raw.githubusercontent.com/rickbutterfield/Umbraco.Community.BlockPreview/develop/.github/assets/icon.png" alt="Umbraco.Community.BlockPreview icon" height="150" align="right">
+📖 **[Read the documentation](https://rickbutterfield.github.io/BlockPreview/)**
+
+<img src="https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/icon.png" alt="BlockPreview icon" height="150" align="right">
 
 ## See it in action
 
-Without BlockPreview, editors see each block as a plain labelled card. With it, every block renders as real HTML directly in the backoffice — using your own Razor views and stylesheets.
+Without BlockPreview, editors see each block as a plain labelled card. With it, every block renders as real HTML in the backoffice, using your own Razor views and stylesheets.
 
-| Before — default Umbraco block cards | After — with BlockPreview |
+| Before: default Umbraco block cards | After: with BlockPreview |
 | :---: | :---: |
-| [![Before: the Block Grid editor showing plain labelled cards](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v6/dev/.github/assets/preview-before.png)](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v6/dev/.github/assets/preview-before.png) | [![After: the Block Grid editor showing fully rendered block previews](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v6/dev/.github/assets/preview-after.png)](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v6/dev/.github/assets/preview-after.png) |
+| [![Before: the Block Grid editor showing plain labelled cards](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/preview-before.png)](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/preview-before.png) | [![After: the Block Grid editor showing fully rendered block previews](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/preview-after.png)](https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/preview-after.png) |
 
 ## Supported Versions
-> [!NOTE]
-> **v7.x** supports Umbraco v19 (requires .NET 11).
->
-> **v6.x** supports Umbraco v18
->
-> **v5.x** supports Umbraco v17
-> 
-> **v4.x** supports Umbraco v16
-> 
-> **v1.x** supports Umbraco v10.x - v13.x
-> 
-> To understand more about which Umbraco CMS versions are actively supported by Umbraco HQ, please see [Umbraco's Long-term Support (LTS) and End-of-Life (EOL) policy](https://umbraco.com/products/knowledge-center/long-term-support-and-end-of-life/).
+
+| BlockPreview | Umbraco | Documentation |
+|---|---|---|
+| 7.x | 19 (.NET 11) | [v7 docs](https://rickbutterfield.github.io/BlockPreview/) |
+| 6.x | 18 | [v6 docs](https://rickbutterfield.github.io/BlockPreview/v6/) |
+| 5.x | 17 | [v5 docs](https://rickbutterfield.github.io/BlockPreview/v5/) |
+| 4.x | 16 | [On GitHub](https://github.com/rickbutterfield/BlockPreview/tree/v4/main) |
+| 1.x | 10 to 13 | [On GitHub](https://github.com/rickbutterfield/BlockPreview/tree/v1/main) |
 
 ## Installation
-
-The package is [available via NuGet](https://www.nuget.org/packages/Umbraco.Community.BlockPreview). Version 7.x is for Umbraco v19, 6.x for Umbraco v18 and 5.x for Umbraco v17. All are on the same package.
-
-To install the package, you can use either .NET CLI:
 
 ```
 dotnet add package Umbraco.Community.BlockPreview --version 7.1.0
 ```
 
-or the NuGet Package Manager:
-
-```
-Install-Package Umbraco.Community.BlockPreview -Version 7.1.0
-```
-
 ## Quick Start
 
-> [!IMPORTANT]
-> BlockPreview requires [strongly-typed models](https://docs.umbraco.com/umbraco-cms/reference/templating/modelsbuilder/introduction) (classes with the `[PublishedModel]` attribute) to be compiled into your application.
->
-> **Supported configurations:**
-> - `SourceCodeAuto` or `SourceCodeManual` - Models are generated as `.cs` files and compiled into your assembly
-> - `InMemoryAuto` - Models are generated at runtime (development only, requires `Umbraco.Cms.DevelopmentMode.Backoffice`)
->
-> If you are using [Limbo.Umbraco.ModelsBuilder](https://github.com/limbo-works/Limbo.Umbraco.ModelsBuilder), the default configuration is to have `ModelsMode` set to nothing. Once configured, generate models in the backoffice as normal.
->
-> Once models are compiled into your assembly, you can deploy with `ModelsMode=Nothing` to disable runtime regeneration - the compiled model types will still work with BlockPreview.
+Turn on previews for the editors you use, in `appsettings.json`:
 
-BlockPreview can be configured in the `Program.cs` file, before the call to the `.Build()` method:
-```diff
-+using Umbraco.Community.BlockPreview.Extensions;
-
-builder.CreateUmbracoBuilder()
-    .AddBackOffice()
-    .AddWebsite()
-    .AddDeliveryApi()
-    .AddComposers()
-+   .AddBlockPreview(options =>
-+   {
-+       options.BlockGrid = new()
-+       {
-+           Enabled = true,
-+           ContentTypes = [RichTextBlock.ModelTypeAlias]
-+       };
-+
-+       options.BlockList = new()
-+       {
-+           Enabled = true
-+       };
-+
-+       options.RichText.Enabled = false;
-+   })
-    .Build();
-```
-
-Alternatively, it can be configured in `appsettings.json`:
 ```json
 {
   "BlockPreview": {
-    "BlockGrid": {
-      "Enabled": true,
-      "ContentTypes": ["richTextBlock"]
-    },
-    "BlockList": {
-      "Enabled": true
-    },
-    "RichText": {
-      "Enabled": false
-    }
+    "BlockGrid": { "Enabled": true },
+    "BlockList": { "Enabled": true },
+    "RichText": { "Enabled": true }
   }
 }
 ```
 
+Previews need [ModelsBuilder](https://docs.umbraco.com/umbraco-cms/reference/templating/modelsbuilder/introduction) models, and the Block Grid needs a small change to its templates. [Getting started](https://rickbutterfield.github.io/BlockPreview/) covers the models and setting options in C#, and [Usage](https://rickbutterfield.github.io/BlockPreview/usage/#grid-specific-setup) covers the templates.
+
 ## Documentation
 
-📖 **[Configuration Guide](/docs/configuration.md)** - Detailed configuration options, custom view locations, and stylesheet loading
+- **[Getting started](https://rickbutterfield.github.io/BlockPreview/)**: install and set up the package
+- **[Usage](https://rickbutterfield.github.io/BlockPreview/usage/)**: Block Grid templates, ViewComponents, preview mode and JavaScript in previews
+- **[Configuration](https://rickbutterfield.github.io/BlockPreview/configuration/)**: options, view locations, stylesheets and Production deployments
+- **[Advanced customization](https://rickbutterfield.github.io/BlockPreview/advanced-customization/)**: replace or extend how previews are rendered
+- **[Changelog](https://rickbutterfield.github.io/BlockPreview/changelog/)**: what changed in each release
 
-📖 **[Usage Guide](/docs/usage.md)** - How to use BlockPreview in your views and editors
+## Contributing
 
-📖 **[Advanced Customization](/docs/advanced-customization.md)** - Custom services, request enrichers, and extensibility
-
-## Contribution Guidelines
-
-To raise a new bug, create an issue on the GitHub repository. To fix a bug or add new features, fork the repository and send a pull request with your changes. Feel free to add ideas to the repository's issues list if you would to discuss anything related to the library.
-
-### Using the Test Sites
-
-The repo comes with a test site for Umbraco 19 (.NET 11). The site is configured with uSync out of the box to get you up and running with a test site quickly. Use the following credentials to log into the back office:
-
-```
-Username: admin@example.com
-Password: 1234567890
-```
-
-### Who do I talk to?
-
-This project is maintained by [Rick Butterfield](https://rickbutterfield.dev) and contributors. If you have any questions about the project please get in touch on [Bluesky](https://bsky.app/profile/rickbutterfield), or by raising an issue on GitHub.
+Bug reports, ideas and pull requests are welcome. [Open an issue](https://github.com/rickbutterfield/BlockPreview/issues), or read the [contributing guidelines](https://github.com/rickbutterfield/BlockPreview/blob/v7/main/.github/CONTRIBUTING.md) to get the test site running.
 
 ## Credits
 
@@ -134,10 +67,10 @@ This package is entirely based on the amazing work done by [Dave Woestenborghs](
 
 [Matthew Wise](https://github.com/Matthew-Wise) also wrote a great article for [24days in Umbraco 2022](https://24days.in/umbraco-cms/2022/more-blocklist-editor/) which added the ability to surface `ViewComponents` and has allowed his code to be contributed.
 
-[Ben White](https://github.com/BenWhite27) contributed the `RequestEnricher` allowing users to [customise View Location and runtime stylesheet loading](https://github.com/rickbutterfield/BlockPreview/pull/116). 
+[Ben White](https://github.com/BenWhite27) contributed the `RequestEnricher` allowing users to [customise View Location and runtime stylesheet loading](https://github.com/rickbutterfield/BlockPreview/pull/116).
 
 ## License
 
 Copyright &copy; 2022-2026 [Rick Butterfield](https://rickbutterfield.dev), and other contributors.
 
-Licensed under the [MIT License](https://github.com/rickbutterfield/BlockPreview/blob/v5/main/LICENSE).
+Licensed under the [MIT License](https://github.com/rickbutterfield/BlockPreview/blob/v7/main/LICENSE).

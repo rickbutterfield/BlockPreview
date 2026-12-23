@@ -24,7 +24,7 @@
 /examples               - Example/test sites
   /Umbraco.Community.BlockPreview.TestSite  - Umbraco 19 test site
 /docs                   - Documentation
-/website                - Documentation site (Starlight), built from /docs, the README and the changelog
+/website                - Documentation site (Starlight), built from /docs and the changelog
 /.github                - CI/CD workflows, README, assets
 ```
 
@@ -84,7 +84,7 @@ Uses [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) 
 
 **Cutting a release:**
 1. Branch `release/{version}` off `v7/dev`.
-2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the README's install commands.
+2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the install commands in the README and `docs/getting-started.md`.
 3. In the repo root, run `npm run changelog -- {version}`, then reword the new entries for people who use the package. Keep each entry's PR number. Use the finished section for the GitHub release notes.
 4. PR that branch into `v7/main` and merge.
 5. Tag `release-{version}` on `v7/main` and push the tag. **The tag is what publishes.**
@@ -138,9 +138,12 @@ The published version comes from `version.json` on the tagged commit, not from t
 | `Umbraco.Community.BlockPreview.TestSite` | .NET Web | Development test site |
 
 **Documentation:**
-- [Configuration Guide](/docs/configuration.md)
+- Published at https://rickbutterfield.github.io/BlockPreview/
+- [Getting Started](/docs/getting-started.md)
 - [Usage Guide](/docs/usage.md)
+- [Configuration Guide](/docs/configuration.md)
 - [Advanced Customization](/docs/advanced-customization.md)
+- The README is only an overview, and is also the package's NuGet page, so its links must be absolute. Put detail in `/docs`.
 
 ---
 
