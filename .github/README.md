@@ -1,5 +1,5 @@
 # BlockPreview
-[![Platform](https://img.shields.io/badge/Umbraco-19+-%233544B1?style=flat&logo=umbraco)](https://umbraco.com/products/umbraco-cms/)
+[![Platform](https://img.shields.io/badge/Umbraco-19-%233544B1?style=flat&logo=umbraco)](https://umbraco.com/products/umbraco-cms/)
 [![NuGet](https://img.shields.io/nuget/v/Umbraco.Community.BlockPreview.svg)](https://www.nuget.org/packages/Umbraco.Community.BlockPreview/)
 [![GitHub](https://img.shields.io/github/license/rickbutterfield/Umbraco.Community.BlockPreview)](https://github.com/rickbutterfield/Umbraco.Community.BlockPreview/blob/develop/LICENSE)
 
@@ -36,13 +36,13 @@ The package is [available via NuGet](https://www.nuget.org/packages/Umbraco.Comm
 To install the package, you can use either .NET CLI:
 
 ```
-dotnet add package Umbraco.Community.BlockPreview --version 7.0.0
+dotnet add package Umbraco.Community.BlockPreview --version 7.1.0
 ```
 
 or the NuGet Package Manager:
 
 ```
-Install-Package Umbraco.Community.BlockPreview -Version 7.0.0
+Install-Package Umbraco.Community.BlockPreview -Version 7.1.0
 ```
 
 ## Quick Start
