@@ -155,6 +155,19 @@ A file that was just added to an upload field or image cropper may not show unti
 
 The values are kept in the memory of the server that received them. In a load-balanced backoffice, a preview that reaches another server renders the saved values, so use sticky sessions.
 
+## What previews don't show
+A preview is your block's real HTML inside the back office, so BlockPreview limits what that HTML can do there:
+
+- **Scripts** and inline event handlers such as `onclick` are removed. See [JavaScript in previews](#javascript-in-previews) for how to run your own.
+- **`<object>` and `<embed>`** are removed.
+- **Iframes** are sandboxed and can't navigate the back office. YouTube, Vimeo and Google Maps embeds work as normal. Any other embed runs without its own cookies or storage, so it may ask for consent or sign-in again, or not load. A `sandbox` attribute in your view can only make this stricter.
+- **Elements whose name starts with `umb-`** are removed, apart from the ones BlockPreview's own [grid helpers](#grid-specific-setup) write. Other custom elements are kept.
+- **Links and forms** don't navigate or submit, and form fields are disabled unless they're in an [interactive component](#javascript-in-previews).
+
+If the block needs something different in the back office, such as a still image in place of an embed, check `IsBlockPreviewRequest()` in the view, as shown in [Preview mode](#preview-mode).
+
+A user also only gets previews for pages they may browse. On any other page, such as one outside their start node, the preview endpoints return a 403 and the block shows an error. For a page that hasn't been saved yet, its parent is checked instead.
+
 ## JavaScript in previews
 Preview HTML is inserted into the back office as markup, so `<script>` tags inside your block views don't run there, and components that start up on page load (carousels, sliders, tabs, maps) never initialise. Each preview also lives inside a shadow root, so `document.querySelector` can't see it.
 
