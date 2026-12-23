@@ -19,6 +19,11 @@ on:
   schedule:
     - cron: '41 3 * * 3'
 
+# A new commit on a pull request cancels the run for the previous one. Pushes never cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
