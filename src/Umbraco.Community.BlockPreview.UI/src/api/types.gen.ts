@@ -35,6 +35,8 @@ export type PreviewGridBlockData = {
         contentUdi?: string;
         settingsUdi?: string;
         blockIndex?: number;
+        parentKey?: string;
+        documentValuesKey?: string;
     };
     url: '/umbraco/block-preview/api/v1/preview/grid';
 };
@@ -98,6 +100,8 @@ export type PreviewListBlockData = {
         contentUdi?: string;
         settingsUdi?: string;
         blockIndex?: number;
+        parentKey?: string;
+        documentValuesKey?: string;
     };
     url: '/umbraco/block-preview/api/v1/preview/list';
 };
@@ -158,6 +162,8 @@ export type PreviewRichTextMarkupData = {
         contentElementAlias?: string;
         culture?: string;
         documentTypeUnique?: string;
+        parentKey?: string;
+        documentValuesKey?: string;
     };
     url: '/umbraco/block-preview/api/v1/preview/rte';
 };
@@ -221,6 +227,8 @@ export type PreviewSingleBlockData = {
         contentUdi?: string;
         settingsUdi?: string;
         blockIndex?: number;
+        parentKey?: string;
+        documentValuesKey?: string;
     };
     url: '/umbraco/block-preview/api/v1/preview/single';
 };
@@ -233,6 +241,22 @@ export type PreviewSingleBlockResponses = {
 };
 
 export type PreviewSingleBlockResponse = PreviewSingleBlockResponses[keyof PreviewSingleBlockResponses];
+
+export type StoreDocumentValuesData = {
+    body?: string;
+    path?: never;
+    query?: never;
+    url: '/umbraco/block-preview/api/v1/preview/document-values';
+};
+
+export type StoreDocumentValuesResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type StoreDocumentValuesResponse = StoreDocumentValuesResponses[keyof StoreDocumentValuesResponses];
 
 export type GetSingleBlockStylesheetsData = {
     body?: never;

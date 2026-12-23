@@ -2,6 +2,9 @@ import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbStringState } from "@umbraco-cms/backoffice/observable-api";
 import { BlockPreviewRequestQueue } from "./block-preview-request-queue";
+import { PreviewDataSource } from "../repository";
+import { DocumentValuesPayload, DocumentValuesSync } from "../blockEditor/document-values";
+import { resolveStylesheetUrls } from "./stylesheet-urls";
 
 export class BlockPreviewContext extends UmbControllerBase {
 
@@ -20,8 +23,26 @@ export class BlockPreviewContext extends UmbControllerBase {
     #unique = new UmbStringState('');
     #documentTypeUnique = new UmbStringState('');
 
+    #documentValuesSync: DocumentValuesSync;
+
     constructor(host: UmbControllerHost) {
         super(host);
+        const dataSource = new PreviewDataSource(this);
+        this.#documentValuesSync = new DocumentValuesSync(async (body) => (await dataSource.storeDocumentValues(body)).data ?? undefined);
+    }
+
+    /**
+     * Stores the editor's unsaved document values on the server and returns the key the preview endpoints take.
+     * Previews that ask with the same values share one request. Resolves to undefined when nothing was stored,
+     * in which case the preview renders the saved values.
+     */
+    getDocumentValuesKey(payload: DocumentValuesPayload | undefined): Promise<string | undefined> {
+        return this.#documentValuesSync.getKey(payload);
+    }
+
+    /** Forgets a key the server no longer has. The next `getDocumentValuesKey` stores the values again. */
+    forgetDocumentValuesKey(key: string): void {
+        this.#documentValuesSync.forget(key);
     }
 
     getUnique(): string {
@@ -49,10 +70,12 @@ export class BlockPreviewContext extends UmbControllerBase {
         if (cached) return cached;
 
         const promise = fetch(href)
-            .then(response => response.text())
-            .then(css => {
+            .then(async response => {
+                const css = await response.text();
                 const sheet = new CSSStyleSheet();
-                sheet.replaceSync(css);
+                // A constructed stylesheet resolves relative url()s against the document, so
+                // they are resolved against the stylesheet itself before it is adopted.
+                sheet.replaceSync(resolveStylesheetUrls(css, response.url || new URL(href, document.baseURI).href));
                 return sheet;
             });
         this.#stylesheetCache.set(href, promise);

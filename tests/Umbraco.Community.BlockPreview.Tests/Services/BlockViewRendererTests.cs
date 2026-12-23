@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
@@ -188,5 +189,37 @@ public class BlockViewRendererTests
         Assert.That(arguments, Is.Not.Null, "the bound arguments, not the raw block item, reach the ViewComponent helper");
         Assert.That(arguments!["model"], Is.SameAs(item));
         Assert.That(arguments["currentPage"], Is.SameAs(page));
+    }
+
+    [Test]
+    public async Task RenderViewComponentAsync_GivesTheViewComponentTheViewData()
+    {
+        var selector = new Mock<IViewComponentSelector>();
+        selector.Setup(s => s.SelectComponent("CardBlock")).Returns(CreateDescriptor<ModelAndPageViewComponent>());
+
+        ViewContext? receivedContext = null;
+        var helper = new Mock<IViewComponentHelperWrapper>();
+        helper.Setup(h => h.Contextualize(It.IsAny<ViewContext>())).Callback<ViewContext>(viewContext => receivedContext = viewContext);
+        helper.Setup(h => h.InvokeAsync(It.IsAny<Type>(), It.IsAny<object>())).ReturnsAsync(new HtmlString("rendered"));
+
+        var renderer = new BlockViewRenderer(
+            Mock.Of<ITempDataProvider>(),
+            helper.Object,
+            Mock.Of<IRazorViewEngine>(),
+            selector.Object,
+            Mock.Of<IServiceScopeFactory>(),
+            Mock.Of<ILogger<BlockViewRenderer>>());
+
+        var controllerContext = new ControllerContext(
+            new ActionContext(new DefaultHttpContext(), new RouteData(), new ControllerActionDescriptor()));
+        var context = new BlockPreviewContext(controllerContext, Mock.Of<IPublishedContent>(), "cardBlock", BlockType.BlockGrid)
+        {
+            ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { ["areaAlias"] = "left" }
+        };
+
+        await renderer.RenderViewComponentAsync(context);
+
+        // Where a view component reads the block around it (#208).
+        Assert.That(receivedContext?.ViewData["areaAlias"], Is.EqualTo("left"));
     }
 }

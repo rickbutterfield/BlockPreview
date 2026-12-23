@@ -20,6 +20,7 @@ using Umbraco.Cms.Core.PropertyEditors.ValueConverters;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Community.BlockPreview.Enums;
+using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
 using Umbraco.Extensions;
 using static Umbraco.Cms.Core.Constants;
@@ -274,6 +275,8 @@ namespace Umbraco.Community.BlockPreview.Services
             BlockGridLayoutItem? matchingLayout = GetMatchingGridLayout(layoutItems!, blockInstance, config.GridColumns ?? 12);
 
             ConfigureBlockInstanceAreas(blockValue!, blockInstance, config, matchingBlockConfig, matchingLayout!, content);
+
+            SetParentBlock(previewContext, blockValue!, config, contentGuidParsed);
 
             previewContext.ViewData = await CreateViewDataAsync(blockInstance, previewContext, hasNestedBlockGrid);
             return await GetMarkup(previewContext);
@@ -590,30 +593,71 @@ namespace Umbraco.Community.BlockPreview.Services
             if (layoutItems == null || blockInstance == null)
                 return null;
 
-            foreach (var layoutItem in layoutItems)
+            BlockGridLayoutItem? layoutItem = GridLayoutMatch.Find(layoutItems, blockInstance.ContentKey)?.Item;
+            if (layoutItem == null)
+                return null;
+
+            blockInstance.RowSpan = layoutItem.RowSpan ?? 1;
+            blockInstance.ColumnSpan = layoutItem.ColumnSpan ?? gridColumns;
+            return layoutItem;
+        }
+
+        /// <summary>
+        /// Puts the block that the previewed block sits directly inside, and the alias of the area it's in, on the context.
+        /// Leaves them empty for a block at the top level, and when the outer block's data is missing or can't be read.
+        /// </summary>
+        private void SetParentBlock(
+            BlockPreviewContext context,
+            BlockEditorData<BlockGridValue, BlockGridLayoutItem> blockValue,
+            BlockGridConfiguration config,
+            Guid contentKey)
+        {
+            GridLayoutMatch? match = GridLayoutMatch.Find(blockValue.BlockValue.GetLayouts(), contentKey);
+            if (match?.Parent == null)
+                return;
+
+            BlockItemData? contentData = blockValue.BlockValue.ContentData.FirstOrDefault(x => x.Key == match.Parent.ContentKey);
+            if (contentData == null)
+                return;
+
+            BlockItemData? settingsData = match.Parent.SettingsKey.HasValue
+                ? blockValue.BlockValue.SettingsData.FirstOrDefault(x => x.Key == match.Parent.SettingsKey.Value)
+                : null;
+
+            IPublishedElement? parentContent;
+            IPublishedElement? parentSettings;
+            try
             {
-                if (layoutItem.ContentKey == blockInstance.ContentKey)
-                {
-                    blockInstance.RowSpan = layoutItem.RowSpan ?? 1;
-                    blockInstance.ColumnSpan = layoutItem.ColumnSpan ?? gridColumns;
-                    return layoutItem;
-                }
-                else
-                {
-                    foreach (var area in layoutItem.Areas)
-                    {
-                        foreach (var item in area.Items)
-                        {
-                            if (item.ContentKey != blockInstance.ContentKey) continue;
-                            blockInstance.RowSpan = item.RowSpan ?? 1;
-                            blockInstance.ColumnSpan = item.ColumnSpan ?? gridColumns;
-                            return layoutItem;
-                        }
-                    }
-                }
+                parentContent = ConvertToModel(contentData, context.Content);
+                parentSettings = ConvertToModel(settingsData, context.Content);
+            }
+            catch (Exception ex)
+            {
+                // Most views never read the outer block, so bad data in it mustn't break the previews of the blocks inside it.
+                context.ControllerContext.HttpContext?.RequestServices?.GetService<ILogger<BlockPreviewService>>()?.LogWarning(
+                    ex, "BlockPreview: Couldn't read block '{ParentKey}', so the preview of '{ContentAlias}' inside it renders without it",
+                    match.Parent.ContentKey, context.ContentAlias);
+                return;
             }
 
-            return null;
+            if (parentContent == null)
+                return;
+
+            context.ParentBlockContent = parentContent;
+            context.ParentBlockSettings = parentSettings;
+            context.AreaAlias = config.Blocks
+                .FirstOrDefault(x => x.ContentElementTypeKey == contentData.ContentTypeKey)?
+                .Areas.FirstOrDefault(x => x.Key == match.AreaKey)?.Alias;
+        }
+
+        private IPublishedElement? ConvertToModel(BlockItemData? data, IPublishedContent content)
+        {
+            IPublishedElement? element = data != null ? _blockDataConverter.ConvertToElement(data, content) : null;
+            Type? modelType = FindBlockType(element?.ContentType);
+
+            return element == null || modelType == null
+                ? element
+                : _blockModelFactory.CreateModel(modelType, element) as IPublishedElement;
         }
 
         /// <summary>
@@ -666,6 +710,21 @@ namespace Umbraco.Community.BlockPreview.Services
                 if (hasNestedBlockGrid == true)
                 {
                     viewData["blockGridNested"] = hasNestedBlockGrid;
+                }
+
+                if (context.ParentBlockContent != null)
+                {
+                    viewData["parentBlockContent"] = context.ParentBlockContent;
+                }
+
+                if (context.ParentBlockSettings != null)
+                {
+                    viewData["parentBlockSettings"] = context.ParentBlockSettings;
+                }
+
+                if (context.AreaAlias != null)
+                {
+                    viewData["areaAlias"] = context.AreaAlias;
                 }
             }
 

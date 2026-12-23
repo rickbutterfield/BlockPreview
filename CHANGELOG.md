@@ -5,6 +5,120 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [5.8.0] - 2026-12-23
+
+### Added
+- Previews show the page's unsaved changes, not only the saved values ([#451](https://github.com/rickbutterfield/BlockPreview/pull/451))
+- Blocks preview on a page that hasn't been saved yet ([#451](https://github.com/rickbutterfield/BlockPreview/pull/451), thanks @erwindamsma)
+- A nested Block Grid block's preview can read its parent block, through `ParentBlockContent`, `ParentBlockSettings` and `AreaAlias` on `BlockPreviewContext` and the matching view data ([#471](https://github.com/rickbutterfield/BlockPreview/pull/471))
+- `blockpreview:rendered` and `blockpreview:beforerender` events, to start and stop JavaScript components in a preview ([#448](https://github.com/rickbutterfield/BlockPreview/pull/448))
+- `data-block-preview-interactive`, to let part of a preview handle its own clicks ([#448](https://github.com/rickbutterfield/BlockPreview/pull/448))
+
+### Changed
+- A refresh updates the preview in place, without a loading bar, once the editor stops typing for 300 ms ([#449](https://github.com/rickbutterfield/BlockPreview/pull/449))
+- `<object>` and `<embed>` no longer show in previews, and iframes are sandboxed ([#450](https://github.com/rickbutterfield/BlockPreview/pull/450))
+- A block in a single-area layout whose width isn't allowed gets the nearest allowed width when the page is opened, as in other areas ([#465](https://github.com/rickbutterfield/BlockPreview/pull/465))
+- The layout sent to `IBlockPreviewService` for a nested Block Grid block now starts with its parent's entry. This only matters if you replace the whole service ([#471](https://github.com/rickbutterfield/BlockPreview/pull/471))
+
+### Fixed
+- Relative `url()`s in preview stylesheets resolve against the stylesheet ([#431](https://github.com/rickbutterfield/BlockPreview/pull/431), thanks @Rolandosone)
+- Dictionary items, dates and numbers in a preview use the language being edited ([#432](https://github.com/rickbutterfield/BlockPreview/pull/432), thanks @skttl)
+- A layout's buttons no longer cover a nested block's buttons ([#462](https://github.com/rickbutterfield/BlockPreview/pull/462))
+- Blocks in a layout with a single area can be resized ([#465](https://github.com/rickbutterfield/BlockPreview/pull/465))
+- Blocks in the areas of an inline-edited block preview ([#468](https://github.com/rickbutterfield/BlockPreview/pull/468))
+- Empty image cropper and upload field values no longer log a warning ([#424](https://github.com/rickbutterfield/BlockPreview/pull/424))
+- Image cropper values in blocks no longer log an "Invalid content key" stack trace ([#428](https://github.com/rickbutterfield/BlockPreview/pull/428))
+
+### Security
+- Previews and their stylesheets are only returned for pages the user may browse ([#450](https://github.com/rickbutterfield/BlockPreview/pull/450), [#451](https://github.com/rickbutterfield/BlockPreview/pull/451))
+- Preview markup is also sanitised in the browser ([#450](https://github.com/rickbutterfield/BlockPreview/pull/450))
+
+## [5.7.0] - 2026-11-10
+
+### Changed
+- `AreaGridColumns` stays null in the preview when a block has none configured, as on the website. It was 12 before, so a view that assumes it is never null needs a fallback ([#411](https://github.com/rickbutterfield/BlockPreview/pull/411))
+- A block or area with no stored span falls back to the grid's columns, as Umbraco does ([#411](https://github.com/rickbutterfield/BlockPreview/pull/411), [#414](https://github.com/rickbutterfield/BlockPreview/pull/414))
+
+### Fixed
+- Blocks inside a Block Grid area get their `GridColumns` and `AreaGridColumns` in the preview ([#394](https://github.com/rickbutterfield/BlockPreview/pull/394))
+- Blocks inside a Block Grid area get their settings, and one whose content data is gone is skipped instead of failing the whole preview ([#405](https://github.com/rickbutterfield/BlockPreview/pull/405))
+- A ViewComponent whose `InvokeAsync` takes the block and the current page receives both in the preview ([#376](https://github.com/rickbutterfield/BlockPreview/pull/376), [#401](https://github.com/rickbutterfield/BlockPreview/pull/401))
+- A new Block Grid block no longer fails to preview when its layout entry hasn't arrived yet ([#417](https://github.com/rickbutterfield/BlockPreview/pull/417), thanks @robertjf)
+- Blank optional properties no longer log a "FromEditor returned null" warning ([#375](https://github.com/rickbutterfield/BlockPreview/pull/375))
+
+## [5.6.0] - 2026-10-09
+
+### Added
+- `BlockPreviewComposer` is public and sealed, so a site's composer can use `[ComposeAfter(typeof(BlockPreviewComposer))]` ([#342](https://github.com/rickbutterfield/BlockPreview/pull/342), thanks @timoschraa)
+
+### Changed
+- A service or enricher that a site registers before BlockPreview's composer runs is kept. BlockPreview's default replaced it before ([#347](https://github.com/rickbutterfield/BlockPreview/pull/347))
+
+### Fixed
+- `IsBlockPreviewRequest()` recognises Single Block previews ([#345](https://github.com/rickbutterfield/BlockPreview/pull/345), thanks @robertjf)
+- The `BlockPreviewViewResolver` constructor removed in 5.5.0 is back, marked `[Obsolete]` ([#350](https://github.com/rickbutterfield/BlockPreview/pull/350))
+- Each default view location is searched once instead of twice ([#355](https://github.com/rickbutterfield/BlockPreview/pull/355))
+
+### Security
+- Preview markup is cleaned more thoroughly, and exception text in an error preview is HTML-encoded ([#360](https://github.com/rickbutterfield/BlockPreview/pull/360))
+
+## [5.5.1] - 2026-08-18
+
+### Fixed
+- A newly added Block Grid block with areas renders its preview straight away, so nested blocks can be added without saving and reloading ([#330](https://github.com/rickbutterfield/BlockPreview/pull/330))
+
+## [5.5.0] - 2026-07-09
+
+### Changed
+- Working out the content type that owns a nested block is shared by all the preview elements ([#319](https://github.com/rickbutterfield/BlockPreview/pull/319))
+
+### Fixed
+- Block Grids nested in an element type preview ([#309](https://github.com/rickbutterfield/BlockPreview/pull/309))
+- Precompiled block views are found in the Production runtime mode ([#315](https://github.com/rickbutterfield/BlockPreview/pull/315))
+- Deleting a block in a nested Block Grid no longer opens the parent block ([#316](https://github.com/rickbutterfield/BlockPreview/pull/316))
+
+## [5.4.3] - 2026-07-01
+
+### Fixed
+- The back office loads the new JavaScript after an upgrade, because its `?v=` comes from the package version ([#307](https://github.com/rickbutterfield/BlockPreview/pull/307))
+
+## [5.4.2] - 2026-07-01
+
+### Fixed
+- Blocks nested in a Block List preview against the right document ([#298](https://github.com/rickbutterfield/BlockPreview/pull/298))
+- Rich Text block previews nested in a side panel render ([#302](https://github.com/rickbutterfield/BlockPreview/pull/302))
+
+## [5.4.1] - 2026-06-25
+
+### Fixed
+- Block Grid previews wait for their areas before they render ([#295](https://github.com/rickbutterfield/BlockPreview/pull/295))
+- Block List previews nested in a side panel no longer render blank ([#296](https://github.com/rickbutterfield/BlockPreview/pull/296))
+
+## [5.4.0] - 2026-06-04
+
+### Added
+- Hovering a preview shows its element type alias ([#286](https://github.com/rickbutterfield/BlockPreview/pull/286), thanks @timoschraa)
+- The preview messages can be localized ([#264](https://github.com/rickbutterfield/BlockPreview/pull/264))
+
+### Changed
+- Fewer renders and requests while dragging blocks ([#276](https://github.com/rickbutterfield/BlockPreview/pull/276))
+- The settings endpoint caches the element type aliases ([#255](https://github.com/rickbutterfield/BlockPreview/pull/255))
+- The fields of `Constants` are constants instead of static fields that can be changed ([#256](https://github.com/rickbutterfield/BlockPreview/pull/256))
+
+### Fixed
+- Block Grid previews get their `ColumnSpan` ([#282](https://github.com/rickbutterfield/BlockPreview/pull/282), thanks @stefanstankovic)
+- The fallback content is no longer used as `Umbraco.AssignedContentItem` ([#275](https://github.com/rickbutterfield/BlockPreview/pull/275))
+- Changed view location settings are picked up without a restart ([#259](https://github.com/rickbutterfield/BlockPreview/pull/259))
+- `IsBlockPreviewRequest()` no longer fails when there is no request path ([#258](https://github.com/rickbutterfield/BlockPreview/pull/258))
+- Rendering a preview no longer changes the culture of the server's thread ([#262](https://github.com/rickbutterfield/BlockPreview/pull/262))
+
+### Security
+- The settings endpoint needs a signed-in back office user ([#260](https://github.com/rickbutterfield/BlockPreview/pull/260))
+
+**New Contributors:** @stefanstankovic ([#282](https://github.com/rickbutterfield/BlockPreview/pull/282)), @timoschraa ([#286](https://github.com/rickbutterfield/BlockPreview/pull/286))
+
 ## [5.3.2] - 2026-02-12
 
 ### Fixed
@@ -147,6 +261,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Full Changelog**: https://github.com/rickbutterfield/BlockPreview/releases
 
+[Unreleased]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.8.0...HEAD
+[5.8.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.7.0...release-5.8.0
+[5.7.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.6.0...release-5.7.0
+[5.6.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.5.1...release-5.6.0
+[5.5.1]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.5.0...release-5.5.1
+[5.5.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.4.3...release-5.5.0
+[5.4.3]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.4.2...release-5.4.3
+[5.4.2]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.4.1...release-5.4.2
+[5.4.1]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.4.0...release-5.4.1
+[5.4.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.3.2...release-5.4.0
 [5.3.2]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.3.1...release-5.3.2
 [5.3.1]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.3.0...release-5.3.1
 [5.3.0]: https://github.com/rickbutterfield/BlockPreview/compare/release-5.2.1...release-5.3.0
