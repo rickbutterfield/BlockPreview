@@ -17,18 +17,18 @@
 			},
 			{
 				"Name": "Ben White",
-				"Url": "https://github.com/BenWhite27",
+				"Url": "https://github.com/BenWhite27"
 			}
 		]
 	},
 	"Category": "Editor Tools",
-	"DocumentationUrl": "https://github.com/rickbutterfield/Umbraco.Community.BlockPreview",
+	"DocumentationUrl": "https://rickbutterfield.github.io/BlockPreview/",
 	"LicenseTypes": [ "Free" ],
 	"IssueTrackerUrl": "https://github.com/rickbutterfield/Umbraco.Community.BlockPreview/issues",
 	"PackageType": "Package",
 	"Screenshots": [
 		{
-			"ImageUrl": "https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v6/dev/.github/assets/preview-after.png",
+			"ImageUrl": "https://raw.githubusercontent.com/rickbutterfield/BlockPreview/v7/main/.github/assets/preview-after.png",
 			"Caption": "The Umbraco Block Grid editor with BlockPreview enabled, showing blocks rendered as real HTML directly in the backoffice"
 		}
 	],

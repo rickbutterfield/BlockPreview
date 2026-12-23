@@ -11,7 +11,6 @@ on:
     paths: &paths
       - "docs/**"
       - "website/**"
-      - ".github/README.md"
       - ".github/workflows/docs-site.yml"
       - "CHANGELOG.md"
   pull_request:
