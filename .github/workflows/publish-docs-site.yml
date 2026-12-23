@@ -1,0 +1,28 @@
+name: Publish Docs Site
+
+# The documentation site lives on the default branch, but includes the docs from v5/main.
+# When those change, this starts its docs-site.yml workflow to publish them.
+
+on:
+  push:
+    branches:
+      - "v5/main"
+    paths:
+      - "docs/**"
+      - ".github/README.md"
+      - "CHANGELOG.md"
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+
+    steps:
+    # Runs on the default branch, as no --ref is given.
+    - name: Start the docs site workflow
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: gh workflow run docs-site.yml
