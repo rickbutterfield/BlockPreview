@@ -127,6 +127,7 @@ function entryFake(host: HTMLElement, layout: Record<string, unknown>, contentKe
 function managerFake(host: HTMLElement, contents: Array<{ key: string }>, layouts: Array<Record<string, unknown>>) {
     return {
         contents: new UmbArrayState(contents, (x) => x.key).asObservable(),
+        allContents: new UmbArrayState(contents, (x) => x.key).asObservable(),
         settings: new UmbArrayState<{ key: string }>([], (x) => x.key).asObservable(),
         layouts: new UmbArrayState(layouts, (x) => x.key as string).asObservable(),
         exposes: new UmbArrayState<{ contentKey: string }>([], (x) => x.contentKey).asObservable(),

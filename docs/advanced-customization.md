@@ -124,6 +124,9 @@ The base `CreateViewDataAsync()` method automatically includes the following in 
 - `blockIndex` - The position of the block in its layout (for a Block Grid area child, its place within the area)
 - `blockGridPreview` - Boolean flag set to `true` for Block Grid blocks
 - `matchingBlockConfig` - Block Grid configuration (only for blocks with areas)
+- `parentBlockContent` - The content of the block this block sits directly inside (only for Block Grid blocks in an area)
+- `parentBlockSettings` - The settings of that block (only when it has settings)
+- `areaAlias` - The alias of the area this block is in (only for Block Grid blocks in an area)
 
 You can access custom ViewData in your Razor views:
 ```razor
@@ -159,6 +162,37 @@ builder.CreateUmbracoBuilder()
 // Register custom service (must be after AddBlockPreview)
 builder.Services.AddUnique<IBlockPreviewService, CustomBlockPreviewService>(ServiceLifetime.Scoped);
 ```
+
+### Reading the parent block
+
+A block's preview can depend on the block around it. For example, a headline can match the background color of the section it's in:
+
+```razor
+@inherits UmbracoViewPage<BlockGridItem<HeadlineBlock>>
+
+@{
+    var section = ViewData["parentBlockSettings"] as SectionSettingsBlock;
+    var backgroundColor = section?.BackgroundColor?.Color?.TrimStart('#');
+}
+
+<h2 style="@(string.IsNullOrEmpty(backgroundColor) ? null : $"background-color: #{backgroundColor}")">@Model.Content.Headline</h2>
+```
+
+The values are the ones in the editor, saved or not. When an editor changes the section's content or settings, or moves the headline to another area, the headline's preview refreshes.
+
+These values are only filled in for previews. To use the same view on your website, pass the settings on in the view of every block that has areas, before it renders them:
+
+```razor
+@{
+    ViewData["parentBlockSettings"] = Model.Settings;
+}
+
+@await Html.GetPreviewBlockGridItemAreasHtmlAsync(Model)
+```
+
+- Previews only get the block directly around this one, not the ones further out. On your website, a block with areas whose view doesn't set the value passes on the one from further out.
+- If a view renders another block grid itself, for example with `Html.GetBlockGridHtmlAsync`, the views in that grid inherit its `ViewData`. They then see the outer block's values. If they shouldn't, remove `parentBlockContent`, `parentBlockSettings` and `areaAlias` from `ViewData` first.
+- In a custom `BlockPreviewService`, the same values are on `BlockPreviewContext` as `ParentBlockContent`, `ParentBlockSettings` and `AreaAlias`.
 
 ## Request Enricher
 The `IBlockPreviewRequestEnricher` interface allows you to enrich the HTTP request context before blocks are rendered. This is useful for:

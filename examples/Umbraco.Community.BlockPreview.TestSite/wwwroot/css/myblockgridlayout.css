@@ -127,6 +127,10 @@ h2 {
     color: inherit;
 }
 
+.headline--light {
+    color: white;
+}
+
 /**umb_name:H3*/
 h3 {
 	font-size: 30px;

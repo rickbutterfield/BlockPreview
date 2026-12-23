@@ -9,12 +9,17 @@ export interface LayoutItemLike {
     isExternalContent?: boolean;
 }
 
+const EMPTY_KEY = '00000000-0000-0000-0000-000000000000';
+
 /**
  * The key that identifies a block's layout item. Mirrors the CMS, where an item that has
  * no `key` yet (a block still being created) is identified by its content key.
+ *
+ * Blocks in areas that were last saved before Umbraco 19 all arrive with the same empty key.
+ * The server's `EffectiveKey` treats that as no key too.
  */
 export function resolveLayoutKey(layout: Pick<LayoutItemLike, 'key'> | undefined, contentKey: string): string {
-    return layout?.key || contentKey;
+    return layout?.key && layout.key !== EMPTY_KEY ? layout.key : contentKey;
 }
 
 /** The layout items of one block: those whose identity is the given layout key. */
