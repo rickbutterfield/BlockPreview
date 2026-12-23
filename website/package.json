@@ -1,0 +1,23 @@
+{
+  "name": "blockpreview-docs-site",
+  "private": true,
+  "description": "The documentation site. Its pages come from /docs, the README and the changelog on each version's main branch.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "imports": {
+    "#versions": "./versions.mjs"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/build.mjs --local",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3",
+    "sharp": "0.35.6",
+    "starlight-links-validator": "0.27.2"
+  }
+}

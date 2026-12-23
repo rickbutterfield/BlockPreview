@@ -24,6 +24,7 @@
 /examples               - Example/test sites
   /Umbraco.Community.BlockPreview.TestSite  - Umbraco 19 test site
 /docs                   - Documentation
+/website                - Documentation site (Starlight), built from /docs, the README and the changelog
 /.github                - CI/CD workflows, README, assets
 ```
 
@@ -110,6 +111,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 6a4fc7c because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
+- `docs-site.yml` - Publishes the documentation site from `v7/main`, and checks its links on PRs
 - `conventional-commits.yml` - Checks PR titles and commit messages
 
 **Contributing:** See `.github/CONTRIBUTING.md`
@@ -126,6 +128,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 | `/src` | Source code |
 | `/examples` | Test site |
 | `/docs` | Documentation |
+| `/website` | Documentation site. See `website/README.md` |
 
 **Projects:**
 | Project | Type | Description |

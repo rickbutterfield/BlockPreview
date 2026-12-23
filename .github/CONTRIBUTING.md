@@ -45,5 +45,8 @@ npm run setup
 
 To see what the next release has so far, run `npm run changelog` from the root of the repo. It adds anything missing to `[Unreleased]`, and leaves entries that are already there alone.
 
+### Documentation
+The documentation site is built from the Markdown in [`/docs`](../docs), the README and the changelog, so edit those. To see your changes on the site, follow [`website/README.md`](../website/README.md).
+
 ### Who do I talk to?
 This project is maintained by [Rick Butterfield](https://github.com/rickbutterfield) and contributors. If you have any questions about the project please get in touch on [Twitter](https://twitter.com/rickbutterfield), or by raising an issue on GitHub.
