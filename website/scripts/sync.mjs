@@ -10,7 +10,7 @@ const website = new URL('../', import.meta.url);
 const github = 'https://github.com/rickbutterfield/BlockPreview';
 
 const pages = {
-  '.github/README.md': { slug: '', title: 'BlockPreview', description: 'Rich HTML previews for the Umbraco Block Grid, Block List and Rich Text editors.', body: gettingStarted },
+  'docs/getting-started.md': { slug: '', description: 'Rich HTML previews for the Umbraco Block Grid, Block List and Rich Text editors.' },
   'docs/usage.md': { slug: 'usage', description: 'Use BlockPreview in your views, ViewComponents and front-end JavaScript.' },
   'docs/configuration.md': { slug: 'configuration', description: 'Options, custom view locations, stylesheets and Production deployments.' },
   'docs/advanced-customization.md': { slug: 'advanced-customization', description: 'Custom preview services, enrichers and replaceable services.' },
@@ -31,9 +31,9 @@ export function sync(id, { local = false } = {}) {
   mkdirSync(docs, { recursive: true });
   cpSync(new URL('src/content.config.ts', website), new URL('content.config.ts', work));
 
-  for (const [path, { slug, title, body = withoutTitle, ...data }] of Object.entries(pages)) {
+  for (const [path, { slug, body = withoutTitle, ...data }] of Object.entries(pages)) {
     const markdown = read(path);
-    const frontmatter = { title: title ?? markdown.match(/^# (.+)$/m)[1], ...data, editUrl: `${github}/edit/${id}/dev/${path}` };
+    const frontmatter = { title: markdown.match(/^# (.+)$/m)[1], ...data, editUrl: `${github}/edit/${id}/dev/${path}` };
     const yaml = Object.entries(frontmatter).map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`).join('');
     writeFileSync(new URL(`${slug || 'index'}.md`, docs), `---\n${yaml}---\n\n${convert(body(markdown), path, id)}`);
   }
@@ -41,19 +41,6 @@ export function sync(id, { local = false } = {}) {
 
 function withoutTitle(markdown) {
   return markdown.replace(/^# .+\n+/m, '');
-}
-
-function gettingStarted(readme) {
-  const find = (what, pattern) => {
-    const match = readme.match(pattern);
-    if (!match) throw new Error(`The README has no "${what}", which the docs site's home page is made from.`);
-    return match[1].trim();
-  };
-  const section = (name) => `## ${name}\n\n${find(`## ${name}`, new RegExp(`^## ${name}\\n([\\s\\S]*?)(?=^## )`, 'm'))}`;
-  return [
-    find('**BlockPreview** introduction', /^(\*\*BlockPreview\*\* .+)$/m),
-    ...['See it in action', 'Installation', 'Supported Versions', 'Quick Start'].map(section),
-  ].join('\n\n') + '\n';
 }
 
 function changelog(markdown) {

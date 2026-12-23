@@ -1,6 +1,6 @@
 # Documentation site
 
-Built with [Starlight](https://starlight.astro.build). There are no pages to edit here: they come from `/docs`, the README and the changelog.
+Built with [Starlight](https://starlight.astro.build). There are no pages to edit here: they come from `/docs` and the changelog.
 
 | Command | What it does |
 |---|---|
