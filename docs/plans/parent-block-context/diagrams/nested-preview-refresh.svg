@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="610" viewBox="0 0 960 610">
+  <style id="theme"><![CDATA[
+/* Diagram styles: the neutral theme (colour variables, light and dark), then the shapes that use them. */
+svg {
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --stroke-width: 1px;
+  --bg: #ffffff; --text: #0f172a; --muted: #475569; --edge: #334155;
+  --zone-fill: none; --zone-stroke: #94a3b8;
+  --node-fill: #f8fafc; --node-stroke: #475569; --decision-fill: #f8fafc;
+  --store-fill: #eef2ff; --store-lid: #e0e7ff; --store-stroke: #4f46e5;
+  --ok-fill: #f0fdf4; --ok-stroke: #16a34a; --ok-text: #14532d;
+  --fail-fill: #fef2f2; --fail-stroke: #dc2626; --fail-text: #7f1d1d;
+  --new-fill: #fff7ed; --new-stroke: #ea580c; --new-text: #c2410c;
+  --table-head: #eef2ff; --table-head-text: #1e1b4b; --table-row-alt: #f8fafc;
+  --pk: #c2410c; --fk: #4f46e5;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    /* GitHub's dark greys, so diagrams match the page they sit on */
+    --bg: #0d1117; --text: #e6edf3; --muted: #9198a1; --edge: #9198a1;
+    --zone-stroke: #3d444d;
+    --node-fill: #161b22; --node-stroke: #656c76; --decision-fill: #161b22;
+    --store-fill: #161d2e; --store-lid: #1f2840; --store-stroke: #8c95c9;
+    --ok-fill: #12261e; --ok-stroke: #4fb36b; --ok-text: #8fd9a5;
+    --fail-fill: #25171c; --fail-stroke: #e05d5d; --fail-text: #f0a0a0;
+    --new-fill: #161b22; --new-stroke: #f0883e; --new-text: #ffb77c;
+    --table-head: #21262d; --table-head-text: #e6edf3; --table-row-alt: #1c2128;
+    --pk: #ffb77c; --fk: #9fa8da;
+  }
+}
+
+svg { font-family: var(--font); font-size: 13px; }
+.bg { fill: var(--bg); }
+
+/* Regions: a dashed box grouping nodes by where they run */
+.zone { fill: var(--zone-fill); stroke: var(--zone-stroke); stroke-dasharray: 6 4; }
+.zone-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.zone-note { fill: var(--muted); font-size: 11px; }
+
+/* Nodes: a g.node (plus .store, .decision, .ok, .fail or .new) holding a .shape and its texts */
+.node .shape { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: var(--stroke-width); }
+.node .title { fill: var(--text); font-weight: 600; text-anchor: middle; }
+.node .sub { fill: var(--muted); font-size: 12px; text-anchor: middle; }
+.node.store .shape { fill: var(--store-fill); stroke: var(--store-stroke); }
+.node.store .lid { fill: var(--store-lid); stroke: var(--store-stroke); stroke-width: var(--stroke-width); }
+.node.decision .shape { fill: var(--decision-fill); }
+.node.ok .shape { fill: var(--ok-fill); stroke: var(--ok-stroke); }
+.node.ok .title, .node.ok .sub { fill: var(--ok-text); }
+.node.fail .shape { fill: var(--fail-fill); stroke: var(--fail-stroke); }
+.node.fail .title, .node.fail .sub { fill: var(--fail-text); }
+.node.new .shape { fill: var(--new-fill); stroke: var(--new-stroke); stroke-width: calc(var(--stroke-width) + 1px); }
+.node.new .title, .node.new .sub, .node .new-text { fill: var(--new-text); }
+
+/* Tables (data models): a g.table holding .shape, .head, .row-alt, and .col/.type/.pk/.fk texts */
+.table .shape { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: var(--stroke-width); }
+.table .head { fill: var(--table-head); stroke: var(--node-stroke); stroke-width: var(--stroke-width); }
+.table .head-text { fill: var(--table-head-text); font-weight: 600; font-size: 14px; }
+.table .row-alt { fill: var(--table-row-alt); }
+.table .col { fill: var(--text); }
+.table .col.keycol { font-weight: 600; }
+.table .type { fill: var(--muted); font-size: 12px; text-anchor: end; }
+.table .pk { fill: var(--pk); font-size: 11px; font-weight: 700; }
+.table .fk { fill: var(--fk); font-size: 11px; font-weight: 700; }
+
+/* Connectors */
+.edge { fill: none; stroke: var(--edge); stroke-width: 1.5px; }
+.edge.new { stroke: var(--new-stroke); stroke-width: 2px; }
+.edge-label { fill: var(--muted); font-size: 11px; }
+.edge-label.new { fill: var(--new-text); font-weight: 600; }
+.arrowhead { fill: var(--edge); }
+.arrowhead.new { fill: var(--new-stroke); }
+
+/* Legend chip */
+.legend .shape { fill: var(--new-fill); stroke: var(--new-stroke); }
+.legend text { fill: var(--new-text); font-size: 11px; font-weight: 600; text-anchor: middle; }
+.footnote { fill: var(--muted); font-size: 11px; }
+
+
+/* Sequence diagrams: .actor boxes on top (use .node), .lifeline down from each, .activation bars */
+.lifeline { stroke: var(--zone-stroke); stroke-width: 1px; stroke-dasharray: 4 4; fill: none; }
+.activation { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: var(--stroke-width); }
+.edge.return, .edge.dashed { stroke-dasharray: 5 4; }
+
+/* State diagrams: states are .node with a large rx; .start is a filled dot, .end a ringed dot */
+.start { fill: var(--text); }
+.end { fill: var(--bg); stroke: var(--text); stroke-width: 1.5px; }
+.end-dot { fill: var(--text); }
+
+/* Layered architecture: .band is a solid row behind a layer's nodes, .band-title names it */
+.band { fill: var(--table-row-alt); stroke: var(--zone-stroke); stroke-width: 1px; }
+.band-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* Notes and section headings */
+.note .shape { fill: var(--table-row-alt); stroke: var(--zone-stroke); stroke-dasharray: 3 3; }
+.note text { fill: var(--muted); font-size: 11px; }
+.heading { fill: var(--text); font-size: 15px; font-weight: 700; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.edge-label.center { text-anchor: middle; }
+.edge-label.end { text-anchor: end; }
+
+/* Charts: axes, gridlines, bars (.before/.after or plain), line series and their points */
+.axis { stroke: var(--muted); stroke-width: 1px; fill: none; }
+.gridline { stroke: var(--zone-stroke); stroke-width: 1px; stroke-dasharray: 2 3; fill: none; }
+.axis-label { fill: var(--muted); font-size: 11px; }
+.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.value-label { fill: var(--text); font-size: 11px; font-weight: 600; }
+.bar { fill: var(--store-lid); stroke: var(--store-stroke); stroke-width: 1px; }
+.bar.before { fill: var(--zone-stroke); stroke: var(--node-stroke); }
+.bar.after { fill: var(--store-lid); stroke: var(--store-stroke); }
+.bar.new { fill: var(--new-fill); stroke: var(--new-stroke); }
+.series { fill: none; stroke: var(--store-stroke); stroke-width: 2px; }
+.series.alt { stroke: var(--new-stroke); }
+.series.muted { stroke: var(--node-stroke); stroke-dasharray: 5 4; }
+.point { fill: var(--bg); stroke: var(--store-stroke); stroke-width: 2px; }
+.point.alt { stroke: var(--new-stroke); }
+.threshold { stroke: var(--fail-stroke); stroke-width: 1.5px; stroke-dasharray: 6 4; fill: none; }
+.threshold-label { fill: var(--fail-text); font-size: 11px; font-weight: 600; }
+.swatch { stroke-width: 1px; }
+.point.muted { stroke: var(--node-stroke); }
+
+/* Highlight one path through the diagram. Not the same as .new, which means "new in this change". */
+.node.focus .shape { stroke: var(--store-stroke); stroke-width: calc(var(--stroke-width) + 1px); }
+.edge.focus { stroke: var(--store-stroke); stroke-width: 2.5px; }
+.edge-label.focus { fill: var(--store-stroke); font-weight: 600; }
+
+/* A part that exists but does nothing here: skipped on this server, unused by this screen */
+.node.inactive .shape { fill: none; stroke-dasharray: 4 3; }
+.node.inactive .title, .node.inactive .sub { fill: var(--muted); font-weight: 400; }
+
+/* Left-aligned text inside a node or note, for lists and trees */
+.node .left, .note .left { text-anchor: start; }
+
+/* Numbered badges that tie matching parts together (before/after, steps) */
+.badge { fill: var(--text); }
+.badge-text { fill: var(--bg); font-size: 10px; font-weight: 700; text-anchor: middle; }
+
+/* Divider between columns, legend labels, and sequence-diagram alt/opt frames */
+.divider { fill: none; stroke: var(--zone-stroke); stroke-width: 1px; stroke-dasharray: 4 4; }
+.legend-label { fill: var(--muted); font-size: 11px; }
+.frame { fill: none; stroke: var(--node-stroke); stroke-width: 1px; }
+.frame-tag { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: 1px; }
+.frame-tag-text { fill: var(--text); font-size: 11px; font-weight: 700; }
+.guard { fill: var(--muted); font-size: 11px; font-style: italic; }
+
+]]></style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+    <marker id="arrow-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead new" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="960" height="610"/>
+
+  <g class="node"><rect class="shape" x="15" y="20" width="170" height="52" rx="6"/><text class="title" x="100" y="42">Block Grid editor</text><text class="sub" x="100" y="60">Umbraco block manager</text></g>
+  <g class="node"><rect class="shape" x="215" y="20" width="170" height="52" rx="6"/><text class="title" x="300" y="42">block-grid-preview</text><text class="sub" x="300" y="60">the nested block</text></g>
+  <g class="node"><rect class="shape" x="415" y="20" width="170" height="52" rx="6"/><text class="title" x="500" y="42">POST preview/grid</text><text class="sub" x="500" y="60">existing endpoint</text></g>
+  <g class="node"><rect class="shape" x="605" y="20" width="180" height="52" rx="6"/><text class="title" x="695" y="42">BlockPreviewService</text><text class="sub" x="695" y="60">RenderGridBlock</text></g>
+  <g class="node"><rect class="shape" x="797" y="20" width="150" height="52" rx="6"/><text class="title" x="872" y="42">The block's view</text><text class="sub" x="872" y="60">.cshtml or component</text></g>
+  <path class="lifeline" d="M100,72 V545"/>
+  <path class="lifeline" d="M300,72 V545"/>
+  <path class="lifeline" d="M500,72 V545"/>
+  <path class="lifeline" d="M695,72 V545"/>
+  <path class="lifeline" d="M872,72 V545"/>
+  <rect class="activation" x="294" y="120" width="12" height="415"/>
+  <rect class="activation" x="494" y="300" width="12" height="215"/>
+  <rect class="activation" x="689" y="330" width="12" height="165"/>
+  <rect class="activation" x="866" y="440" width="12" height="30"/>
+  <path class="edge" d="M100,120 H294" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="110" y="99">1. the layout block&#39;s settings,</text>
+  <text class="edge-label" x="110" y="113">content or the layout change</text>
+  <path class="edge new" d="M306,150 H340 V176 H306" marker-end="url(#arrow-new)"/>
+  <text class="edge-label new" x="348" y="160">2. find parent and area</text>
+  <text class="edge-label new" x="348" y="174">compare with last time</text>
+  <path class="edge new" d="M306,214 H340 V240 H306" marker-end="url(#arrow-new)"/>
+  <text class="edge-label new" x="348" y="224">3. changed: wait 300 ms</text>
+  <text class="edge-label new" x="348" y="238">unchanged: stop here</text>
+  <path class="edge new" d="M306,300 H494" marker-end="url(#arrow-new)"/>
+  <text class="edge-label new" x="316" y="266">4. block value, with the</text>
+  <text class="edge-label new" x="316" y="280">block&#39;s layout wrapped</text>
+  <text class="edge-label new" x="316" y="294">in its parent&#39;s</text>
+  <path class="edge" d="M506,330 H689" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="516" y="323">5. render</text>
+  <path class="edge new" d="M701,356 H735 V382 H701" marker-end="url(#arrow-new)"/>
+  <text class="edge-label new" x="743" y="366">6. find block, parent</text>
+  <text class="edge-label new" x="743" y="380">and area, build models</text>
+  <path class="edge new" d="M701,440 H866" marker-end="url(#arrow-new)"/>
+  <text class="edge-label new" x="711" y="405">7. view data with</text>
+  <text class="edge-label new" x="711" y="419">parentBlockContent,</text>
+  <text class="edge-label new" x="711" y="433">Settings, areaAlias</text>
+  <path class="edge return" d="M866,468 H701" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="760" y="484">markup</text>
+  <path class="edge return" d="M689,493 H506" marker-end="url(#arrow)"/>
+  <path class="edge return" d="M494,513 H306" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="316" y="529">8. patch the preview</text>
+  <g class="legend"><rect class="shape" x="40" y="566" width="110" height="24" rx="4"/><text x="95" y="582">New in this change</text></g>
+</svg>
