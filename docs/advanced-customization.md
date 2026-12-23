@@ -183,6 +183,30 @@ These values are only filled in for previews. To use the same view on your websi
 - If a view renders another block grid itself, for example with `Html.GetBlockGridHtmlAsync`, the views in that grid inherit its `ViewData`. They then see the outer block's values. If they shouldn't, remove `parentBlockContent`, `parentBlockSettings` and `areaAlias` from `ViewData` first.
 - In a custom `BlockPreviewService`, the same values are on `BlockPreviewContext` as `ParentBlockContent`, `ParentBlockSettings` and `AreaAlias`.
 
+### Replacing the whole service
+
+If you implement `IBlockPreviewService` yourself instead of inheriting from `BlockPreviewService`, don't assume that the first layout entry in `blockData` is the block to render. From 6.4.0, a Block Grid block inside an area is sent within its parent's entry:
+
+```json
+{
+  "layout": {
+    "Umbraco.BlockGrid": [
+      {
+        "contentKey": "<the parent block>",
+        "areas": [
+          {
+            "key": "<the area>",
+            "items": [{ "contentKey": "<the block to render>" }]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Find the entry with the `contentKey` you were given at any depth, as `BlockPreviewService` does. A block at the top level is still the first entry.
+
 ## Request Enricher
 The `IBlockPreviewRequestEnricher` interface allows you to enrich the HTTP request context before blocks are rendered. This is useful for:
 - Setting theme information from content properties

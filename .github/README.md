@@ -1,5 +1,5 @@
 # BlockPreview
-[![Platform](https://img.shields.io/badge/Umbraco-17+-%233544B1?style=flat&logo=umbraco)](https://umbraco.com/products/umbraco-cms/)
+[![Platform](https://img.shields.io/badge/Umbraco-18-%233544B1?style=flat&logo=umbraco)](https://umbraco.com/products/umbraco-cms/)
 [![NuGet](https://img.shields.io/nuget/v/Umbraco.Community.BlockPreview.svg)](https://www.nuget.org/packages/Umbraco.Community.BlockPreview/)
 [![GitHub](https://img.shields.io/github/license/rickbutterfield/Umbraco.Community.BlockPreview)](https://github.com/rickbutterfield/Umbraco.Community.BlockPreview/blob/develop/LICENSE)
 
@@ -17,6 +17,10 @@ Without BlockPreview, editors see each block as a plain labelled card. With it, 
 
 ## Supported Versions
 > [!NOTE]
+> **v7.x** supports Umbraco v19 (requires .NET 11).
+>
+> **v6.x** supports Umbraco v18
+>
 > **v5.x** supports Umbraco v17
 > 
 > **v4.x** supports Umbraco v16
@@ -27,18 +31,18 @@ Without BlockPreview, editors see each block as a plain labelled card. With it, 
 
 ## Installation
 
-The Umbraco v17 version of this package is [available via NuGet](https://www.nuget.org/packages/Umbraco.Community.BlockPreview).
+The package is [available via NuGet](https://www.nuget.org/packages/Umbraco.Community.BlockPreview). Version 7.x is for Umbraco v19, 6.x for Umbraco v18 and 5.x for Umbraco v17. All are on the same package.
 
 To install the package, you can use either .NET CLI:
 
 ```
-dotnet add package Umbraco.Community.BlockPreview --version 5.0.0
+dotnet add package Umbraco.Community.BlockPreview --version 6.4.0
 ```
 
 or the NuGet Package Manager:
 
 ```
-Install-Package Umbraco.Community.BlockPreview -Version 5.0.0
+Install-Package Umbraco.Community.BlockPreview -Version 6.4.0
 ```
 
 ## Quick Start
@@ -113,7 +117,7 @@ To raise a new bug, create an issue on the GitHub repository. To fix a bug or ad
 
 ### Using the Test Sites
 
-The repo comes with a test site for Umbraco 17. The site is configured with uSync out of the box to get you up and running with a test site quickly. Use the following credentials to log into the back office:
+The repo comes with a test site for Umbraco 18. The site is configured with uSync out of the box to get you up and running with a test site quickly. Use the following credentials to log into the back office:
 
 ```
 Username: admin@example.com
