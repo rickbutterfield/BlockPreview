@@ -5,7 +5,7 @@ Contributions to this package are most welcome!
 To raise a new bug, create an issue on the GitHub repository. To fix a bug or add new features, fork the repository and send a pull request with your changes. Feel free to add ideas to the repository's issues list if you would to discuss anything related to the library.
 
 ### Using the test sites
-The repo comes with a test site for Umbraco 18. Use the following credentials to log into the back office:
+The repo comes with a test site for Umbraco 18, already set up with uSync. Use the following credentials to log into the back office:
 
 ```
 Username: admin@example.com
@@ -45,5 +45,8 @@ npm run setup
 
 To see what the next release has so far, run `npm run changelog` from the root of the repo. It adds anything missing to `[Unreleased]`, and leaves entries that are already there alone.
 
+### Documentation
+The [documentation site](https://rickbutterfield.github.io/BlockPreview/v6/) is built from the Markdown in [`/docs`](../docs) and the changelog, so edit those.
+
 ### Who do I talk to?
-This project is maintained by [Rick Butterfield](https://github.com/rickbutterfield) and contributors. If you have any questions about the project please get in touch on [Twitter](https://twitter.com/rickbutterfield), or by raising an issue on GitHub.
+This project is maintained by [Rick Butterfield](https://rickbutterfield.dev) and contributors. If you have any questions about the project please get in touch on [Bluesky](https://bsky.app/profile/rickbutterfield), or by raising an issue on GitHub.

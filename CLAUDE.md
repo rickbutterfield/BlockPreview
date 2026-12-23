@@ -85,7 +85,7 @@ Uses [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) 
 
 **Cutting a release:**
 1. Branch `release/{version}` off `v6/dev`.
-2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the README's install commands.
+2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the install commands in the README and `docs/getting-started.md`.
 3. In the repo root, run `npm run changelog -- {version}`, then reword the new entries for people who use the package. Keep each entry's PR number. Use the finished section for the GitHub release notes.
 4. PR that branch into `v6/main` and merge.
 5. Tag `release-{version}` on `v6/main` and push the tag. **The tag is what publishes.**
@@ -112,6 +112,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 6a4fc7c because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
+- `publish-docs-site.yml` - Publishes the documentation site (it lives in `/website` on the default branch) when the docs change on `v6/main`
 - `conventional-commits.yml` - Checks PR titles and commit messages
 
 **Contributing:** See `.github/CONTRIBUTING.md`
@@ -139,9 +140,12 @@ The published version comes from `version.json` on the tagged commit, not from t
 | `Umbraco.Community.BlockPreview.SchemaGenerator` | .NET Console | appsettings JSON schema generator |
 
 **Documentation:**
-- [Configuration Guide](/docs/configuration.md)
+- Published at https://rickbutterfield.github.io/BlockPreview/v6/
+- [Getting Started](/docs/getting-started.md)
 - [Usage Guide](/docs/usage.md)
+- [Configuration Guide](/docs/configuration.md)
 - [Advanced Customization](/docs/advanced-customization.md)
+- The README is only an overview, and is also the package's NuGet page, so its links must be absolute. Put detail in `/docs`.
 
 ---
 
