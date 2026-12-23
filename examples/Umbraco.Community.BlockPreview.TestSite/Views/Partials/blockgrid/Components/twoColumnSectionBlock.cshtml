@@ -2,10 +2,14 @@
 @using ContentModels = Umbraco.Cms.Web.Common.PublishedModels;
 
 @{
-    var backgroundColor = Model.Settings?.BackgroundColor?.Color;
+    // The color picker saves values with a #, but older content has them without.
+    var backgroundColor = Model.Settings?.BackgroundColor?.Color?.TrimStart('#');
     var noBackgroundColor = string.IsNullOrEmpty(backgroundColor);
-    var hasBrightContrast = Model.Settings?.Contrast?.Color == "ffffff";
+    var hasBrightContrast = Model.Settings?.Contrast?.Color?.TrimStart('#') == "ffffff";
     var removePadding = Model.Settings?.RemovePadding == true;
+
+    // For the blocks in this section's areas on the public site. Previews get it from the package.
+    ViewData["parentBlockSettings"] = Model.Settings;
 }
 
 <section

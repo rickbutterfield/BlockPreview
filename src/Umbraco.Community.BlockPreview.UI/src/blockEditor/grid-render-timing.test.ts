@@ -1,6 +1,7 @@
 import { expect, fixture, defineCE } from '@open-wc/testing';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
-import { UmbStringState, UmbArrayState, UmbBasicState } from '@umbraco-cms/backoffice/observable-api';
+import { UmbStringState, UmbArrayState, UmbBasicState, observeMultiple } from '@umbraco-cms/backoffice/observable-api';
+import { map } from '@umbraco-cms/backoffice/external/rxjs';
 import { UMB_CONTENT_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/content';
 import {
     UMB_BLOCK_GRID_ENTRY_CONTEXT,
@@ -106,6 +107,7 @@ function createGridManagerFake(host: HTMLElement) {
     return {
         contents: new UmbArrayState([{ key: CONTENT_KEY, contentTypeKey: ELEMENT_TYPE_KEY }], (x: { key: string }) => x.key).asObservable(),
         settings: new UmbArrayState<{ key: string }>([], (x) => x.key).asObservable(),
+        allContents: new UmbArrayState<{ key: string }>([], (x) => x.key).asObservable(),
         layouts: new UmbArrayState<{ key: string }>([], (x) => x.key).asObservable(),
         exposes: new UmbArrayState<{ contentKey: string }>([], (x) => x.contentKey).asObservable(),
         propertyAlias: new UmbStringState('myBlockGrid').asObservable(),
@@ -406,5 +408,138 @@ describe('block grid preview area columns (issue #174)', () => {
         await waitForCondition(() => columnsOf(el)[0] === 4);
 
         expect(columnsOf(el)).to.deep.equal([4, undefined]);
+    });
+});
+
+/** A nested block's view can read the block it sits in, so its preview follows that block's changes. */
+describe('block grid preview inside another block (issue #208)', () => {
+    const PARENT_KEY = '11111111-1111-1111-1111-111111111111';
+    const PARENT_SETTINGS_KEY = '22222222-2222-2222-2222-222222222222';
+    const OTHER_KEY = '33333333-3333-3333-3333-333333333333';
+    let root: TestHostElement;
+
+    afterEach(() => root?.remove());
+
+    const nested = { key: CONTENT_KEY, contentKey: CONTENT_KEY, columnSpan: 6, rowSpan: 1, areas: [] };
+    const layoutWith = (areaKey: string) =>
+        [{ contentKey: PARENT_KEY, settingsKey: PARENT_SETTINGS_KEY, columnSpan: 12, rowSpan: 1, areas: [{ key: areaKey, items: [nested] }] }];
+
+    async function mountNested(markup?: string) {
+        root = await mountHost();
+        const contents = new UmbArrayState<{ key: string; title?: string }>(
+            [{ key: PARENT_KEY }, { key: CONTENT_KEY }, { key: OTHER_KEY }], (x) => x.key);
+        const libraryContents = new UmbArrayState<{ key: string; title?: string }>([], (x) => x.key);
+        const settings = new UmbArrayState<{ key: string; color?: string }>([{ key: PARENT_SETTINGS_KEY }], (x) => x.key);
+        const layouts = new UmbArrayState<UmbBlockGridLayoutModel>(layoutWith(AREA_KEY) as never, (x) => x.contentKey);
+
+        root.provideContext(UMB_BLOCK_GRID_ENTRY_CONTEXT, createGridEntryFake(root, new UmbBasicState<UmbBlockGridLayoutAreaItemModel[] | undefined>(undefined), false) as never);
+        root.provideContext(UMB_BLOCK_GRID_MANAGER_CONTEXT, {
+            ...createGridManagerFake(root),
+            contents: contents.asObservable(),
+            allContents: observeMultiple([contents.asObservable(), libraryContents.asObservable()]).pipe(map(([local, library]) => [...local, ...library])),
+            settings: settings.asObservable(),
+            layouts: layouts.asObservable(),
+        } as never);
+
+        const el = document.createElement(previewTag) as SpyGridPreview;
+        if (markup !== undefined) el.markup = markup;
+        root.appendChild(el);
+        await waitForCondition(() => markup === '' ? el.renderCalls.length === 1 : !!el.shadowRoot!.querySelector('a.block-preview-edit div'));
+        expect(el.renderCalls.length).to.equal(1);
+        return { el, contents, libraryContents, settings, layouts };
+    }
+
+    it('sends its layout inside its parent\'s', async () => {
+        const { el } = await mountNested();
+
+        const [sent] = JSON.parse(el.renderCalls[0])['Umbraco.BlockGrid'];
+        expect(sent.contentKey).to.equal(PARENT_KEY);
+        expect(sent.settingsKey).to.equal(PARENT_SETTINGS_KEY);
+        expect(sent.areas).to.deep.equal([{ key: AREA_KEY, items: [nested] }]);
+    });
+
+    it('refreshes once for a burst of changes to the parent', async () => {
+        const { el, contents, settings } = await mountNested();
+
+        settings.updateOne(PARENT_SETTINGS_KEY, { color: 'red' });
+        settings.updateOne(PARENT_SETTINGS_KEY, { color: 'blue' });
+        contents.updateOne(PARENT_KEY, { title: 'New' });
+        await new Promise((r) => setTimeout(r, 700));
+
+        expect(el.renderCalls.length).to.equal(2);
+    });
+
+    it('refreshes when a parent from the Library arrives or changes', async () => {
+        const { el, contents, libraryContents } = await mountNested();
+        contents.removeOne(PARENT_KEY);
+        await waitForCondition(() => el.renderCalls.length === 2);
+
+        libraryContents.setValue([{ key: PARENT_KEY, title: 'New' }]);
+        await waitForCondition(() => el.renderCalls.length === 3);
+
+        expect(el.renderCalls.length).to.equal(3);
+    });
+
+    it('refreshes when it moves to another area', async () => {
+        const { el, layouts } = await mountNested();
+
+        layouts.setValue(layoutWith('other-area') as never);
+        await waitForCondition(() => el.renderCalls.length === 2);
+
+        expect(JSON.parse(el.renderCalls[1])['Umbraco.BlockGrid'][0].areas[0].key).to.equal('other-area');
+    });
+
+    it('refreshes without a parent when it moves to the top level', async () => {
+        const { el, layouts } = await mountNested();
+
+        layouts.setValue([nested] as never);
+        await waitForCondition(() => el.renderCalls.length === 2);
+
+        expect(JSON.parse(el.renderCalls[1])['Umbraco.BlockGrid'][0].contentKey).to.equal(CONTENT_KEY);
+    });
+
+    it('refreshes once when its area changed while it was off the page', async () => {
+        const { el, layouts, settings } = await mountNested();
+
+        settings.updateOne(PARENT_SETTINGS_KEY, { color: 'red' });
+        el.remove();
+        layouts.setValue(layoutWith('other-area') as never);
+        root.appendChild(el);
+        await new Promise((r) => setTimeout(r, 700));
+
+        expect(el.renderCalls.length).to.equal(2);
+    });
+
+    it('renders a block without markup again when its area changed while it was off the page', async () => {
+        const { el, layouts } = await mountNested('');
+        await new Promise((r) => setTimeout(r, 50));
+
+        el.remove();
+        layouts.setValue(layoutWith('other-area') as never);
+        root.appendChild(el);
+        await new Promise((r) => setTimeout(r, 700));
+
+        expect(el.renderCalls.length).to.equal(2);
+    });
+
+    it('does not render a block without markup again when another block is resized', async () => {
+        const { el, layouts } = await mountNested('');
+        await new Promise((r) => setTimeout(r, 50));
+
+        for (const columnSpan of [4, 6, 8]) {
+            layouts.setValue([...layoutWith(AREA_KEY), { contentKey: OTHER_KEY, columnSpan, rowSpan: 1, areas: [] }] as never);
+        }
+        await new Promise((r) => setTimeout(r, 700));
+
+        expect(el.renderCalls.length).to.equal(1);
+    });
+
+    it('does not refresh when a block that is not its parent changes', async () => {
+        const { el, contents } = await mountNested();
+
+        contents.updateOne(OTHER_KEY, { title: 'New' });
+        await new Promise((r) => setTimeout(r, 700));
+
+        expect(el.renderCalls.length).to.equal(1);
     });
 });

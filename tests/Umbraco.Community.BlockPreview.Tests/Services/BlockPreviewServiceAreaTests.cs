@@ -221,7 +221,7 @@ public class BlockPreviewServiceAreaTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(match, Is.SameAs(parent));
+            Assert.That(match, Is.SameAs(parent.Areas[0].Items[0]));
             Assert.That(block.ColumnSpan, Is.EqualTo(expectedSpan));
             Assert.That(block.RowSpan, Is.EqualTo(3));
         });

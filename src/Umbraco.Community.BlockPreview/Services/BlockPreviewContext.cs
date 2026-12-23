@@ -70,5 +70,23 @@ namespace Umbraco.Community.BlockPreview.Services
         /// Gets or sets the configuration for the block grid block, if applicable.
         /// </summary>
         public BlockGridConfiguration.BlockGridBlockConfiguration? BlockGridBlockConfig { get; set; }
+
+        /// <summary>
+        /// Gets or sets the content of the block this block sits directly inside, as its generated model.
+        /// <see langword="null"/> unless the block is in an area of another Block Grid block.
+        /// </summary>
+        public IPublishedElement? ParentBlockContent { get; set; }
+
+        /// <summary>
+        /// Gets or sets the settings of the block this block sits directly inside, as their generated model.
+        /// <see langword="null"/> when that block has no settings, or when there is no such block.
+        /// </summary>
+        public IPublishedElement? ParentBlockSettings { get; set; }
+
+        /// <summary>
+        /// Gets or sets the alias of the area this block is in.
+        /// <see langword="null"/> unless the block is in an area of another Block Grid block.
+        /// </summary>
+        public string? AreaAlias { get; set; }
     }
 }
