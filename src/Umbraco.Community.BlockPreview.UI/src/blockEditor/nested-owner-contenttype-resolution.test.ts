@@ -2,7 +2,7 @@ import { expect, fixture, defineCE } from '@open-wc/testing';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UmbStringState, UmbArrayState } from '@umbraco-cms/backoffice/observable-api';
 import { UMB_CONTENT_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/content';
-import { UMB_BLOCK_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/block';
+import { UMB_BLOCK_MANAGER_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/block';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockPreviewBaseElement } from './block-preview-base.element';
 import { BlockGridPreviewCustomView } from './block-grid-preview.custom-view.element';
@@ -26,8 +26,10 @@ import { BlockGridPreviewCustomView } from './block-grid-preview.custom-view.ele
  * cannot find the nested property alias on it and returns "The property type is
  * invalid."
  *
- * The owner content type must instead come from the nearest block workspace's
- * element content type when the preview is nested.
+ * The owner content type must instead come from the block workspace the grid itself
+ * sits in. That is not always the one nearest the preview: a block with inline editing
+ * on hosts a block workspace around its areas, but the blocks in those areas belong to
+ * the outer grid (#151). So the lookup starts from the grid's block manager.
  *
  * Only the Block Grid path performs this server-side property lookup (to read the
  * grid's area/layout configuration); the list, single and rich-text render paths
@@ -61,16 +63,21 @@ function createContentWorkspaceFake(host: HTMLElement) {
 }
 
 /** Nested block workspace editing an element whose content type OWNS the block property. */
-function createBlockWorkspaceFake(host: HTMLElement) {
+function createBlockWorkspaceFake(host: HTMLElement, contentTypes = new UmbArrayState<string>([ELEMENT_TYPE_KEY], (x) => x)) {
     return {
         IS_BLOCK_WORKSPACE_CONTEXT: true,
         content: {
             structure: {
-                contentTypeUniques: new UmbArrayState<string>([ELEMENT_TYPE_KEY], (x) => x).asObservable(),
+                contentTypeUniques: contentTypes.asObservable(),
             },
         },
         getHostElement: () => host,
     };
+}
+
+/** The block manager, which every block editor property provides to its own blocks. */
+function provideBlockManager(host: TestHostElement) {
+    host.provideContext(UMB_BLOCK_MANAGER_CONTEXT, { getHostElement: () => host } as never);
 }
 
 /** Spyable BlockPreviewContext stand-in recording the resolved node key + document type. */
@@ -132,12 +139,13 @@ scenarios.forEach(({ name, previewTag }) => {
             const blockHost = createHost(root);
             await blockHost.updateComplete;
             blockHost.provideContext(UMB_BLOCK_WORKSPACE_CONTEXT, createBlockWorkspaceFake(blockHost) as never);
+            provideBlockManager(blockHost);
 
             const el = document.createElement(previewTag) as BlockPreviewBaseElement;
             blockHost.appendChild(el);
             await el.updateComplete;
 
-            // The nearest block workspace (documentTypeUnique) and the root content
+            // The grid's block workspace (documentTypeUnique) and the root content
             // workspace (nodeKey) resolve independently and in no guaranteed order, so
             // wait until both have been observed.
             await waitForCondition(
@@ -166,6 +174,8 @@ scenarios.forEach(({ name, previewTag }) => {
             root.provideContext(BLOCK_PREVIEW_CONTEXT, blockPreviewFake as never);
             root.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(root) as never);
 
+            provideBlockManager(root);
+
             const el = document.createElement(previewTag) as BlockPreviewBaseElement;
             root.appendChild(el);
             await el.updateComplete;
@@ -176,11 +186,59 @@ scenarios.forEach(({ name, previewTag }) => {
 
             expect(resolved).to.be.true;
         });
+
+        it('keeps the document type for a block in an area of an inline-edited block (issue #151)', async () => {
+            root = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
+            const blockPreviewFake = createBlockPreviewContextFake(root);
+            root.provideContext(BLOCK_PREVIEW_CONTEXT, blockPreviewFake as never);
+            root.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(root) as never);
+            provideBlockManager(root);
+
+            // The inline-edited block sits between the grid and the preview, but doesn't own the grid.
+            const inlineBlock = createHost(root);
+            await inlineBlock.updateComplete;
+            inlineBlock.provideContext(UMB_BLOCK_WORKSPACE_CONTEXT, createBlockWorkspaceFake(inlineBlock) as never);
+
+            const el = document.createElement(previewTag) as BlockPreviewBaseElement;
+            inlineBlock.appendChild(el);
+            await waitForCondition(() => blockPreviewFake.setUniqueCalls.includes(DOC_KEY));
+            await el.updateComplete;
+
+            expect(blockPreviewFake.setDocumentTypeUniqueCalls).to.deep.equal([DOC_TYPE_KEY]);
+        });
+
+        it('still follows the owner element type after the preview is moved within its grid', async () => {
+            root = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
+            const blockPreviewFake = createBlockPreviewContextFake(root);
+            root.provideContext(BLOCK_PREVIEW_CONTEXT, blockPreviewFake as never);
+            root.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(root) as never);
+            const blockHost = createHost(root);
+            await blockHost.updateComplete;
+            const ownerTypes = new UmbArrayState<string>([ELEMENT_TYPE_KEY], (x) => x);
+            blockHost.provideContext(UMB_BLOCK_WORKSPACE_CONTEXT, createBlockWorkspaceFake(blockHost, ownerTypes) as never);
+            provideBlockManager(blockHost);
+
+            const el = document.createElement(previewTag) as BlockPreviewBaseElement;
+            blockHost.appendChild(el);
+            await waitForCondition(() => blockPreviewFake.setUniqueCalls.length > 0);
+
+            el.remove();
+            await new Promise((r) => setTimeout(r, 20));
+            const callsBefore = blockPreviewFake.setUniqueCalls.length;
+            blockHost.appendChild(el);
+            await waitForCondition(() => blockPreviewFake.setUniqueCalls.length > callsBefore);
+            expect(blockPreviewFake.setDocumentTypeUniqueCalls.at(-1)).to.equal(ELEMENT_TYPE_KEY);
+
+            // A new value only arrives if the lookup started again after the move.
+            ownerTypes.setValue(['dddddddd-dddd-dddd-dddd-dddddddddddd']);
+            await waitForCondition(() => blockPreviewFake.setDocumentTypeUniqueCalls.at(-1) !== ELEMENT_TYPE_KEY);
+            expect(blockPreviewFake.setDocumentTypeUniqueCalls.at(-1)).to.equal('dddddddd-dddd-dddd-dddd-dddddddddddd');
+        });
     });
 });
 
 /**
- * The content workspace (nodeKey) and the nearest block workspace (owner content
+ * The content workspace (nodeKey) and the grid's block workspace (owner content
  * type) resolve independently. When the content workspace resolves *first*, the
  * preview initially takes the root document type, then must correct itself to the
  * owner element type once the block workspace arrives (and re-render). This test
@@ -205,6 +263,7 @@ describe('block grid preview owner content type resolution — content workspace
         // context yet — so only the content workspace can resolve at first.
         const blockHost = createHost(root);
         await blockHost.updateComplete;
+        provideBlockManager(blockHost);
 
         const el = document.createElement(previewTag) as BlockPreviewBaseElement;
         blockHost.appendChild(el);
@@ -218,7 +277,7 @@ describe('block grid preview owner content type resolution — content workspace
             `setDocumentTypeUnique was called with: [${blockPreviewFake.setDocumentTypeUniqueCalls.join(', ')}]`,
         ).to.equal(DOC_TYPE_KEY);
 
-        // Now the nearest block workspace arrives — the preview must correct itself.
+        // Now the grid's block workspace arrives — the preview must correct itself.
         blockHost.provideContext(UMB_BLOCK_WORKSPACE_CONTEXT, createBlockWorkspaceFake(blockHost) as never);
 
         await waitForCondition(() => blockPreviewFake.setDocumentTypeUniqueCalls.includes(ELEMENT_TYPE_KEY));
