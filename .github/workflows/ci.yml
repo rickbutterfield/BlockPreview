@@ -1,16 +1,15 @@
 name: CI
 
-# Runs the test suites on every push / pull request to the long-lived branches.
-# The release workflow (release.yml) also runs these, but only at release time —
-# this gives per-PR feedback so regressions are caught before merge.
+# Runs the test suites on every pull request to the long-lived branches, so regressions are
+# caught before merge, and again on the dev branches after a merge, because two pull requests
+# can each pass and still break when combined. Merges into the main branches don't run them again:
+# the pull request already did, and the release workflow (release.yml) does on the tag.
 
 on:
   push:
     branches:
       - "v5/dev"
-      - "v5/main"
       - "v6/dev"
-      - "v6/main"
   pull_request:
     branches:
       - "v5/dev"
@@ -18,6 +17,11 @@ on:
       - "v6/dev"
       - "v6/main"
   workflow_dispatch:
+
+# A new commit on a pull request cancels the run for the previous one. Pushes never cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 # Least-privilege token: the test job only needs to read the repo.
 permissions:
