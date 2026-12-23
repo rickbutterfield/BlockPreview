@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetGridStylesheetsData, GetGridStylesheetsResponses, GetListStylesheetsData, GetListStylesheetsResponses, GetRteStylesheetsData, GetRteStylesheetsResponses, GetSettingsData, GetSettingsResponses, GetSingleBlockStylesheetsData, GetSingleBlockStylesheetsResponses, PreviewGridBlockData, PreviewGridBlockResponses, PreviewListBlockData, PreviewListBlockResponses, PreviewRichTextMarkupData, PreviewRichTextMarkupResponses, PreviewSingleBlockData, PreviewSingleBlockResponses } from './types.gen';
+import type { GetGridStylesheetsData, GetGridStylesheetsResponses, GetListStylesheetsData, GetListStylesheetsResponses, GetRteStylesheetsData, GetRteStylesheetsResponses, GetSettingsData, GetSettingsResponses, GetSingleBlockStylesheetsData, GetSingleBlockStylesheetsResponses, PreviewGridBlockData, PreviewGridBlockResponses, PreviewListBlockData, PreviewListBlockResponses, PreviewRichTextMarkupData, PreviewRichTextMarkupResponses, PreviewSingleBlockData, PreviewSingleBlockResponses, StoreDocumentValuesData, StoreDocumentValuesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,17 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 export class BlockPreviewService {
+    public static storeDocumentValues<ThrowOnError extends boolean = true>(options: Options<StoreDocumentValuesData, ThrowOnError>): RequestResult<StoreDocumentValuesResponses, unknown, ThrowOnError> {
+        return (options.client ?? client).post<StoreDocumentValuesResponses, unknown, ThrowOnError>({
+            url: '/umbraco/block-preview/api/v1/preview/document-values',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
     public static previewGridBlock<ThrowOnError extends boolean = true>(options: Options<PreviewGridBlockData, ThrowOnError>): RequestResult<PreviewGridBlockResponses, unknown, ThrowOnError> {
         return (options.client ?? client).post<PreviewGridBlockResponses, unknown, ThrowOnError>({
             url: '/umbraco/block-preview/api/v1/preview/grid',

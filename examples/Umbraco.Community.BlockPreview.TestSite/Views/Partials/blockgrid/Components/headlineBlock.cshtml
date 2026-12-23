@@ -1,4 +1,16 @@
 ﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<HeadlineBlock>>
 @using ContentModels = Umbraco.Cms.Web.Common.PublishedModels;
 
-<h2>@Model.Content.Headline</h2>
+@{
+    // The section around this block. The preview fills these in; on the public site the section's view passes its settings on.
+    var section = ViewData["parentBlockSettings"] as SectionSettingsBlock;
+    var area = ViewData["areaAlias"] as string;
+
+    // The color picker saves values with a #, but older content has them without.
+    var backgroundColor = section?.BackgroundColor?.Color?.TrimStart('#');
+    var hasBrightContrast = section?.Contrast?.Color?.TrimStart('#') == "ffffff";
+}
+
+<h2 class="@(hasBrightContrast ? "headline--light" : null)"
+    style="@(string.IsNullOrEmpty(backgroundColor) ? null : $"background-color: #{backgroundColor}")"
+    data-area="@area">@Model.Content.Headline</h2>

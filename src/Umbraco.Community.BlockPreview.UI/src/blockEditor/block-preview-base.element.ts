@@ -1,18 +1,43 @@
 import BlockPreviewContext from '../context/block-preview.context';
 import { BLOCK_PREVIEW_CONTEXT } from '../context/block-preview.context-token';
 import { BlockContext } from './types';
-import { css, html, ifDefined, nothing, property, PropertyValueMap, state, unsafeHTML } from '@umbraco-cms/backoffice/external/lit';
-import { UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType, type UmbBlockExposeModel } from '@umbraco-cms/backoffice/block';
+import { sanitizePreviewMarkup } from './preview-markup-sanitizer';
+import { BlockPreviewEventDetail, dispatchBlockPreviewBeforeRender, dispatchBlockPreviewRendered } from './preview-rendered-event';
+import { css, html, ifDefined, nothing, property, PropertyValueMap, query, state } from '@umbraco-cms/backoffice/external/lit';
+import { UMB_BLOCK_MANAGER_CONTEXT, UMB_BLOCK_WORKSPACE_CONTEXT, UmbBlockDataType, type UmbBlockExposeModel } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockEditorCustomViewConfiguration, UmbBlockEditorCustomViewElement } from '@umbraco-cms/backoffice/block-custom-view';
+import { UmbContextConsumer } from '@umbraco-cms/backoffice/context-api';
+import { UMB_PARENT_ENTITY_CONTEXT } from '@umbraco-cms/backoffice/entity';
+import type { Observable } from '@umbraco-cms/backoffice/external/rxjs';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UMB_PROPERTY_DATASET_CONTEXT } from '@umbraco-cms/backoffice/property';
 import { UmbApiError } from '@umbraco-cms/backoffice/resources';
 import { resolvePreviewCulture } from './preview-culture';
 import { resolveLayoutKey, type LayoutItemLike } from './layout-key';
+import type { UmbContentWorkspaceContext } from '@umbraco-cms/backoffice/content';
+import { observeMultiple } from '@umbraco-cms/backoffice/observable-api';
+import { buildDocumentValuesPayload, DocumentValuesSource } from './document-values';
+import { morphPreviewMarkup } from './preview-morph';
+import { Debouncer, PREVIEW_REFRESH_DEBOUNCE_MS } from './render-scheduler';
 
 /** Umbraco elements that make up a block's action bar / resize affordances. A click
  *  whose composed path passes through one of these did not target the block body. */
 const BLOCK_ACTION_ELEMENTS = ['UUI-ACTION-BAR', 'UMB-BLOCK-ACTION', 'UMB-BLOCK-SCALE-HANDLER'];
+
+/**
+ * Controls that open or toggle on click, so the click must not be cancelled. The browser runs their
+ * behaviour instead of the anchor's. That isn't so for other fields (text inputs, selects): they work
+ * with the click cancelled, and without that the browser would follow the anchor.
+ */
+const TOGGLE_CONTROLS = 'summary, label, input[type="checkbox"], input[type="radio"]';
+
+/** Whether the browser answers a click with the clicked control's own toggle rather than the anchor around it. */
+function clickToggles(path: Element[]): boolean {
+    // Only the innermost control counts: a text field wrapped in a label doesn't toggle.
+    const control = path.find(x => x.matches('a, button, input, select, textarea, summary, label'));
+    if (!control?.matches(TOGGLE_CONTROLS)) return false;
+    return !(control instanceof HTMLLabelElement) || !!control.control;
+}
 
 /**
  * Decides whether a click should cancel the preview anchor's navigation.
@@ -52,10 +77,18 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
      * The content type that OWNS the block-editor property being previewed.
      * For a top-level block editor this is the document type; but when the block
      * editor is nested inside an element type, the property is declared on that
-     * element type — from the nearest block workspace — not on the root document.
-     * Undefined until (and unless) a nearest block workspace is resolved.
+     * element type — from the block workspace the editor sits in — not on the root document.
+     * Undefined until (and unless) that block workspace is resolved.
      */
     protected _ownerContentTypeUnique?: string;
+
+    /** Whether the document is still being created, and so does not exist on the server yet. */
+    protected _isNewDocument: boolean = false;
+
+    /** The document's unsaved state, overlaid on the server so previews render what the editor sees. */
+    protected _documentValues?: DocumentValuesSource;
+
+    #documentValuesSnapshot?: string;
 
     @property({ attribute: false, hasChanged: (val: any, old: any) => JSON.stringify(val) !== JSON.stringify(old) })
     content?: UmbBlockDataType;
@@ -98,6 +131,29 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     /** Tracks pointerdown position on the <a> tag to distinguish clicks from drags. */
     private _pointerStartPos: { x: number; y: number } | null = null;
 
+    /** Coalesces bursts of changes to the block or the document (typing) into one preview request. */
+    #refreshDebouncer = new Debouncer();
+
+    /**
+     * A debounced refresh was cancelled by a disconnect (e.g. a sort/drag); run it on
+     * reconnect. Stays set on an element removed for good, which is harmless.
+     */
+    #refreshPending = false;
+
+    /** Finds the block workspace the block editor sits in, starting from the editor's own element. */
+    #ownerWorkspaceConsumer?: UmbContextConsumer<typeof UMB_BLOCK_WORKSPACE_CONTEXT.TYPE>;
+
+    /** The preview anchor. Lit renders it empty; its children are morphed in by hand. */
+    @query('a.block-preview-edit')
+    private _previewAnchor?: HTMLAnchorElement | null;
+
+    /** The anchor and markup last morphed, so a new anchor (or new markup) is patched once. */
+    #morphedAnchor?: Element;
+    #morphedMarkup?: string;
+
+    /** A move is waiting to be announced to scripts (see #announceMovedPreview). */
+    #movePending = false;
+
     /** Subclass provides a concrete block context object with block-type-specific fields. */
     protected abstract _blockContext: TContext;
 
@@ -108,7 +164,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     protected abstract observeBlockValue(): void;
 
     /** Call the appropriate BlockPreviewService API method and return the result. */
-    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown }>;
+    protected abstract callPreviewApi(): Promise<{ data?: string | null; error?: unknown; documentValuesMissing?: boolean }>;
 
     /** Fetch stylesheet paths from the appropriate BlockPreviewService endpoint. */
     protected abstract fetchStylesheets(): Promise<string[] | undefined>;
@@ -118,9 +174,10 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this.consumeContext(BLOCK_PREVIEW_CONTEXT, async (context) => {
             this._blockPreviewContext = context;
             // Shared across all block types: resolve the owning content type from the
-            // nearest block workspace when nested, so no individual view can silently
+            // block workspace around the editor when nested, so no individual view can silently
             // miss it. Harmless for top-level previews (no block workspace to observe).
             this.observeOwnerContentType();
+            this.observeParentEntity();
             await this.setupContextObservers();
         });
     }
@@ -132,11 +189,19 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         // stops the click before it can bubble to this preview's <a>. Running in capture
         // lets us cancel the unwanted ancestor navigation before propagation is stopped.
         this.addEventListener('click', this._handleAnchorNavGuard, { capture: true });
+        if (this.#refreshPending) {
+            this.#refreshPending = false;
+            // Reconnecting can itself schedule a refresh, which this render already covers.
+            this.#refreshDebouncer.cancel();
+            this.renderBlockPreview();
+        }
+        this.#announceMovedPreview();
     }
 
     override disconnectedCallback() {
         super.disconnectedCallback();
         this._isConnected = false;
+        this.#refreshDebouncer.cancel();
         this.removeEventListener('click', this._handleAnchorNavGuard, { capture: true });
     }
 
@@ -151,11 +216,92 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         }
     };
 
+    protected override willUpdate(changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
+        super.willUpdate(changedProperties);
+        // An error or empty markup takes the preview off the page. Let scripts tear down while it is still there.
+        if ((this._error || !this._htmlMarkup) && this.#morphedAnchor?.isConnected) {
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(this.#morphedAnchor));
+            this.#morphedAnchor = undefined;
+            this.#morphedMarkup = undefined;
+        }
+    }
+
     protected override updated(_changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
         super.updated(_changedProperties);
+        this.#morphPreview();
         if (_changedProperties.has('content') || _changedProperties.has('settings')) {
-            this.renderBlockPreview();
+            if (this._htmlMarkup) {
+                // Already showing a preview: wait for the editor to pause before asking
+                // for a new one, rather than sending a request per keystroke.
+                this.scheduleRefresh();
+            } else {
+                this.renderBlockPreview();
+            }
         }
+    }
+
+    /** Renders again once the editor pauses, whether the block or the document around it changed. */
+    protected scheduleRefresh() {
+        this.#refreshPending = true;
+        this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => {
+            this.#refreshPending = false;
+            this.renderBlockPreview();
+        });
+    }
+
+    /**
+     * Patches `_htmlMarkup` into the preview anchor instead of replacing it, so scroll,
+     * focus, script state and nested area previews survive a refresh. Runs after each
+     * Lit update; does nothing unless the anchor or the markup has changed.
+     */
+    #morphPreview() {
+        const anchor = this._previewAnchor;
+        if (!anchor) {
+            this.#morphedAnchor = undefined;
+            this.#morphedMarkup = undefined;
+            return;
+        }
+        if (anchor === this.#morphedAnchor && this._htmlMarkup === this.#morphedMarkup) {
+            return;
+        }
+        // Scripts in the page (carousels, sliders, …) get a chance to tear down
+        // components while the DOM is still the one they were built on, then to set
+        // them up again on the patched markup.
+        if (anchor === this.#morphedAnchor) {
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor));
+        }
+        morphPreviewMarkup(anchor, this._htmlMarkup);
+        this.#morphedAnchor = anchor;
+        this.#morphedMarkup = this._htmlMarkup;
+        dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor));
+    }
+
+    /**
+     * A move, such as a drag-sort, takes the preview off the page and puts it back, and
+     * scripts may have stopped their components in between. Fire the usual pair, so one
+     * that did stop starts again and one that didn't is torn down first, not doubled up.
+     * Waits a microtask so that several moves in a row are announced once.
+     */
+    #announceMovedPreview() {
+        if (!this.#morphedAnchor || this.#movePending) return;
+        this.#movePending = true;
+        queueMicrotask(() => {
+            this.#movePending = false;
+            const anchor = this.#morphedAnchor;
+            if (!anchor?.isConnected) return;
+            dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor));
+            dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor));
+        });
+    }
+
+    #previewEventDetail(anchor: Element): BlockPreviewEventDetail {
+        return {
+            root: anchor as HTMLElement,
+            contentKey: this.contentKey,
+            contentElementTypeAlias: this._blockContext.contentElementTypeAlias,
+            blockEditorAlias: this._blockContext.blockEditorAlias,
+            documentKey: this._blockContext.unique,
+        };
     }
 
     // region Shared context observers
@@ -196,14 +342,33 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     /**
-     * Observe the nearest block workspace to resolve the content type that owns the
-     * block-editor property. The document/node key still comes from the content
-     * workspace (see #297); only the owning content type differs when nested.
+     * Observe the block workspace the block editor sits in, to resolve the content type that owns
+     * the block-editor property. The document/node key still comes from the content workspace
+     * (see #297); only the owning content type differs when nested.
+     *
+     * The lookup starts from the editor's own element, not from this preview. A block with inline
+     * editing on hosts a block workspace around its areas, so for a block in one of those areas the
+     * workspace nearest the preview is that block's, which doesn't own the editor (#151).
      */
     protected observeOwnerContentType() {
-        this.consumeContext(UMB_BLOCK_WORKSPACE_CONTEXT, (context) => {
-            if (!context) return;
-            this.observe(context.content.structure.contentTypeUniques, (contentTypeUniques) => {
+        this.consumeContext(UMB_BLOCK_MANAGER_CONTEXT, (manager) => {
+            this.#ownerWorkspaceConsumer?.destroy();
+            this.#ownerWorkspaceConsumer = undefined;
+            if (!manager) return;
+
+            this.#ownerWorkspaceConsumer = new UmbContextConsumer(
+                manager.getHostElement(),
+                UMB_BLOCK_WORKSPACE_CONTEXT,
+                (context) => this.#observeOwnerWorkspace(context),
+            );
+            this.#ownerWorkspaceConsumer.hostConnected();
+        });
+    }
+
+    #observeOwnerWorkspace(context: typeof UMB_BLOCK_WORKSPACE_CONTEXT.TYPE | undefined) {
+        this.observe(
+            context?.content.structure.contentTypeUniques,
+            (contentTypeUniques) => {
                 const owner = contentTypeUniques?.[0];
                 if (!owner || owner === this._ownerContentTypeUnique) return;
                 this._ownerContentTypeUnique = owner;
@@ -217,8 +382,67 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                 if (this._workspaceContextResolved) {
                     this.renderBlockPreview();
                 }
+            },
+            '_observeOwnerContentType',
+        );
+    }
+
+    /**
+     * Observe the parent of the document. A document that has not been saved yet cannot be
+     * found on the server, which then renders the preview against this parent instead.
+     */
+    protected observeParentEntity() {
+        this.consumeContext(UMB_PARENT_ENTITY_CONTEXT, (context) => {
+            if (!context) return;
+            this.observe(context.parent, (parent) => {
+                const parentUnique = parent?.unique ?? '';
+                if (parentUnique === this._blockContext.parentUnique) return;
+                this._blockContext.parentUnique = parentUnique;
+
+                // The parent resolves asynchronously, so blocks that already exist when a
+                // document is created (e.g. from a blueprint) may have rendered without it.
+                if (this._isNewDocument && this._workspaceContextResolved) {
+                    this.renderBlockPreview();
+                }
             });
         });
+    }
+
+    /** Tracks whether the document workspace is creating a new document. */
+    protected observeIsNewDocument(isNew: Observable<boolean | undefined> | undefined) {
+        this.observe(isNew, (value) => {
+            this._isNewDocument = value === true;
+        });
+    }
+
+    /**
+     * Observe the document's unsaved values and name. They are overlaid on the server, so a block view that reads
+     * the page (for example `Umbraco.AssignedContentItem`) sees what the editor sees rather than the saved values.
+     * A change re-renders the preview once the editor pauses, so typing does not send a request per keystroke.
+     */
+    protected observeDocumentValues(context: UmbContentWorkspaceContext | undefined) {
+        // Only a full content workspace exposes its values. Without them the preview renders the saved values.
+        if (!context?.values || !context.variants || !context.structure?.contentTypeUniques) return;
+        this.observe(
+            observeMultiple([context.values, context.variants, context.structure.contentTypeUniques]),
+            ([values, variants, contentTypeUniques]) => {
+                this._documentValues = {
+                    documentTypeKey: contentTypeUniques?.[0],
+                    values: values as DocumentValuesSource['values'],
+                    variants: variants as DocumentValuesSource['variants'],
+                };
+
+                const snapshot = JSON.stringify(buildDocumentValuesPayload(this._documentValues, this.previewCulture));
+                const previous = this.#documentValuesSnapshot;
+                this.#documentValuesSnapshot = snapshot;
+
+                // The first values arrive with the workspace, which renders the preview anyway.
+                if (previous === undefined || previous === snapshot || !this._workspaceContextResolved) return;
+
+                this.scheduleRefresh();
+            },
+            '_observeDocumentValues',
+        );
     }
 
     /**
@@ -244,7 +468,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                         this._blockContext.unique = this.extractUniqueFromWorkspacePath(this._blockContext.workspaceEditContentPath);
                     }
 
-                    this._blockContext.documentTypeUnique = documentTypeUnique;
+                    this._blockContext.documentTypeUnique = this._ownerContentTypeUnique ?? documentTypeUnique;
                     this.observeBlockValue();
                     await this.fetchAndLoadStylesheets();
                 });
@@ -259,9 +483,17 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             const sheets = await Promise.all(
                 data.map(href => this._blockPreviewContext!.getOrCreateStylesheet(href))
             );
+            // Another call may have adopted them while these were loading.
+            if (this._stylesheetsAdopted) return;
             const shadowRoot = this.renderRoot as ShadowRoot;
+            const anchor = this.#morphedAnchor;
+            const showingPreview = !!anchor?.isConnected;
+            // A preview that rendered before its styles arrived was measured unstyled:
+            // let scripts tear down and set up again now that the styles apply.
+            if (showingPreview) dispatchBlockPreviewBeforeRender(this, this.#previewEventDetail(anchor!));
             shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, ...sheets];
             this._stylesheetsAdopted = true;
+            if (showingPreview) dispatchBlockPreviewRendered(this, this.#previewEventDetail(anchor!));
         }
     }
 
@@ -328,16 +560,38 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this._error = null;
 
         const requestId = ++this._requestId;
+        // Umbraco clears the consumed context if the block leaves the page while this is waiting.
+        const previewContext = this._blockPreviewContext!;
 
         try {
-            const { data, error } = await this._blockPreviewContext!.requestQueue.enqueue(() =>
+            if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
+
+            let result = await previewContext.requestQueue.enqueue(() =>
                 this.callPreviewApi()
             );
 
             if (this._requestId !== requestId) return;
 
+            const missingKey = result.documentValuesMissing ? this._blockContext.documentValuesKey : undefined;
+            if (missingKey) {
+                // The server restarted, or dropped the values after a while. Store them again and retry
+                // once: without that, every later preview would silently render the saved values.
+                previewContext.forgetDocumentValuesKey(missingKey);
+                if (!await this.#updateDocumentValuesKey(requestId, previewContext)) return;
+
+                if (this._blockContext.documentValuesKey) {
+                    result = await previewContext.requestQueue.enqueue(() =>
+                        this.callPreviewApi()
+                    );
+
+                    if (this._requestId !== requestId) return;
+                }
+            }
+
+            const { data, error } = result;
+
             if (data != null) {
-                this._htmlMarkup = data;
+                this._htmlMarkup = sanitizePreviewMarkup(data);
                 this._isLoading = false;
             }
             else if (error) {
@@ -353,6 +607,22 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             this._isLoading = false;
             console.error('Block preview error:', error);
         }
+    }
+
+    /**
+     * Stores the document's unsaved values and puts their key on the block context.
+     * @returns {Promise<boolean>} False when a newer render started meanwhile. The key is left alone then,
+     * because that render may be queued and still has to send its own.
+     */
+    async #updateDocumentValuesKey(requestId: number, previewContext: BlockPreviewContext): Promise<boolean> {
+        const key = this._documentValues
+            ? await previewContext.getDocumentValuesKey(
+                buildDocumentValuesPayload(this._documentValues, this.previewCulture))
+            : undefined;
+
+        if (this._requestId !== requestId) return false;
+        this._blockContext.documentValuesKey = key;
+        return true;
     }
 
     /**
@@ -384,20 +654,26 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     protected _handleClick(event: PointerEvent) {
+        const path = event.composedPath();
+        const ownIndex = event.currentTarget ? path.indexOf(event.currentTarget) : -1;
+        const insideOwnAnchor = (ownIndex >= 0 ? path.slice(0, ownIndex) : path).filter(x => x instanceof Element);
+        const isInteractive = insideOwnAnchor.some(x => x.hasAttribute('data-block-preview-interactive'));
+
         // Detect drag/resize interactions: if the pointer moved significantly between
         // pointerdown and click, suppress the navigation. This prevents the edit modal
         // from opening when the user finishes resizing a grid block.
         const pointerType = 'pointerType' in event ? (event as PointerEvent).pointerType : '';
         if (pointerType !== '') {
-            if (!this._pointerStartPos) {
+            if (!this._pointerStartPos && !isInteractive) {
                 // Pointer click with no corresponding pointerdown on this element —
-                // likely a resize/drag that ended over our <a> tag.
+                // likely a resize/drag that ended over our <a> tag. Not so in an interactive
+                // component: clicking a <label> sends a second click to its control.
                 event.preventDefault();
                 event.stopPropagation();
                 return;
             }
-            const dx = Math.abs(event.clientX - this._pointerStartPos.x);
-            const dy = Math.abs(event.clientY - this._pointerStartPos.y);
+            const dx = Math.abs(event.clientX - (this._pointerStartPos?.x ?? event.clientX));
+            const dy = Math.abs(event.clientY - (this._pointerStartPos?.y ?? event.clientY));
             this._pointerStartPos = null;
             if (dx > 5 || dy > 5) {
                 event.preventDefault();
@@ -406,8 +682,6 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             }
         }
         this._pointerStartPos = null;
-
-        const path = event.composedPath();
 
         // Cancel navigation for clicks on a nested block's action bar / resize handle
         // (delete, copy, …) so the parent block's <a> doesn't navigate when interacting
@@ -419,7 +693,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             return;
         }
 
-        // Handle custom links within the preview
+        // Handle custom links within the preview. An explicit link wins over an
+        // interactive wrapper, so it still navigates inside an interactive area.
         const containsLink = path.filter(x => x instanceof Element && x.tagName === 'A' && x.hasAttribute('data-block-preview-link')) as Element[];
         if (containsLink.length > 0) {
             event.preventDefault();
@@ -433,8 +708,29 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             return;
         }
 
+        // Leave clicks on nested blocks, and on an area's own buttons, alone. A block or area
+        // sitting in this one's interactive wrapper still opens what it normally would.
+        if (insideOwnAnchor.some(x => x.matches('a.block-preview-edit, umb-block-grid-entries'))) return;
+
+        // Interactive components (carousel arrows, tabs, …) opt out of opening the block editor.
+        if (isInteractive) {
+            // Umbraco's router listens on window and follows the anchor even when the click's
+            // default was prevented, so the click has to stop here. The component's own handlers
+            // sit inside the anchor and have already run.
+            event.stopPropagation();
+            if (!clickToggles(insideOwnAnchor)) {
+                event.preventDefault();
+            }
+            return;
+        }
+
         // All other clicks fall through to the <a> element's default behavior,
         // which navigates to this block's edit workspace.
+    }
+
+    /** A form in a preview must never submit: that would navigate the back office away. */
+    protected _handleSubmit(event: Event) {
+        event.preventDefault();
     }
 
     // endregion
@@ -442,8 +738,12 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     // region Rendering
 
     override render() {
+        // The loader only stands in for a preview that has never rendered. On a refresh
+        // the current preview stays on screen until the new markup is morphed in, so the
+        // block doesn't collapse to a loading bar and back (shifting the page) each time.
+        // The anchor has no child bindings: #morphPreview() owns its children.
         return html`
-            ${this._isLoading
+            ${this._isLoading && !this._htmlMarkup
                 ? html`<div class="preview-alert preview-alert-info"><uui-loader></uui-loader> <umb-localize key="blockPreview_loading">Loading preview...</umb-localize></div>`
                 : this._error
                     ? html`<div class="preview-alert preview-alert-error" role="alert">${this._error}</div>`
@@ -452,10 +752,12 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                             href=${ifDefined(this._blockContext.workspaceEditContentPath)}
                             @pointerdown=${this._handlePointerDown}
                             @click=${this._handleClick}
+                            @submit=${this._handleSubmit}
                             aria-label=${this.localize.term('blockPreview_editBlock')}
                             class="block-preview-edit"
 							title=${ifDefined(this._blockContext.contentElementTypeAlias)}
-                        >${unsafeHTML(this._htmlMarkup)}</a>`
+                            aria-busy=${this._isLoading ? 'true' : 'false'}
+                        ></a>`
                         : nothing}
         `;
     }
@@ -474,6 +776,14 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
 
             a.block-preview-edit:hover {
                 border-color: var(--uui-color-interactive-emphasis, #3544b1);
+            }
+
+            /* The rich text editor sets "user-select: all" on its blocks, so pressing a control selects the whole
+               block and focus jumps to the editor, where the next key would replace the block.
+               ":where" lets any rule of the view's own win. */
+            :where([data-block-preview-interactive]) {
+                -webkit-user-select: text;
+                user-select: text;
             }
 
             .preview-alert {

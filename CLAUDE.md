@@ -83,9 +83,10 @@ Uses [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) 
 
 **Cutting a release:**
 1. Branch `release/{version}` off `v7/dev`.
-2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps.
-3. PR that branch into `v7/main` and merge.
-4. Tag `release-{version}` on `v7/main` and push the tag. **The tag is what publishes.**
+2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the README's install commands.
+3. In the repo root, run `npm run changelog -- {version}`, then reword the new entries for people who use the package. Keep each entry's PR number. Use the finished section for the GitHub release notes.
+4. PR that branch into `v7/main` and merge.
+5. Tag `release-{version}` on `v7/main` and push the tag. **The tag is what publishes.**
 
 The published version comes from `version.json` on the tagged commit, not from the tag name. Keep the two in step.
 
@@ -99,9 +100,17 @@ The published version comes from `version.json` on the tagged commit, not from t
 - Feature branches merged via PR to `v7/dev`
 - The `v5/*` and `v6/*` branches are parallel lines for Umbraco 17 and 18. Fixes that apply to both are ported across.
 
+**Commit messages and PR titles:** [Conventional Commits](https://www.conventionalcommits.org/), `<type>(<optional scope>): <description>`
+- Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `revert`, plus `release` for release PRs (`release: 5.7.0`). Add `!` for a breaking change.
+- Rules live in `commitlint.config.mjs`. The `commit-msg` hook in `.githooks` uses them locally (turn it on once per clone with `npm run setup` in the repo root), and `conventional-commits.yml` uses them on PRs: a bad title fails, bad commits only warn.
+- When the check warns about commits, squash-merge the PR so its title becomes the commit message.
+- `feat`, `fix`, `perf` and `revert` PR titles become changelog entries (`npm run changelog`, `scripts/changelog.mjs`), so word them for people who use the package. The scopes `security`, `deprecated`, `removed` and `changed` pick the section, as in `fix(security): ...`. Use the scope `test site` for a change that isn't in the package.
+- Ports keep the original title and commit messages, so `fix: ...` rather than `Port #413 to v6: ...`.
+
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 6a4fc7c because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
+- `conventional-commits.yml` - Checks PR titles and commit messages
 
 **Contributing:** See `.github/CONTRIBUTING.md`
 - Fork repository, create PR with changes
@@ -136,7 +145,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 
 No binary breaking changes within a major version: anything public in a released `X.y.z` must still compile and bind in every later `X.*` release. These patterns are adapted from [Umbraco CMS's CLAUDE.md](https://github.com/umbraco/Umbraco-CMS/blob/main/CLAUDE.md#6-avoiding-breaking-changes).
 
-**Package validation** (`EnablePackageValidation` in `Directory.Build.props`) checks the package against the `X.0.0` release on every pack. It only protects APIs that existed in `X.0.0`. `PackageValidationBaselineVersion` is `7.0.0` and `EnablePackageValidation` is off until 7.0.0 ships, so a pre-release is not validated (turn it on in `Directory.Build.props` then). Types and members added in later minors aren't covered, so apply these rules by hand to anything public that has shipped.
+**Package validation** (`EnablePackageValidation` in `Directory.Build.props`) checks the package against the `X.0.0` release on every pack. It only protects APIs that existed in `X.0.0`. `PackageValidationBaselineVersion` is `7.0.0`, the first 7.x release. Types and members added in later minors aren't covered, so apply these rules by hand to anything public that has shipped.
 
 ### Obsolete constructor + new constructor
 When a public class needs different dependencies, keep the old constructor, mark it `[Obsolete]`, and make it call the new one. Resolve any new dependencies with `StaticServiceProvider`. Dependencies the class no longer needs are simply ignored.

@@ -34,6 +34,10 @@ describe('layout key helpers', () => {
             expect(resolveLayoutKey({}, ELEMENT)).to.equal(ELEMENT);
             expect(resolveLayoutKey(undefined, ELEMENT)).to.equal(ELEMENT);
         });
+
+        it('takes an empty key as no key, as blocks in areas saved before Umbraco 19 all share it', () => {
+            expect(resolveLayoutKey({ key: '00000000-0000-0000-0000-000000000000' }, ELEMENT)).to.equal(ELEMENT);
+        });
     });
 
     describe('findBlockIndex', () => {

@@ -12,6 +12,9 @@ updates:
     directory: "/src/Umbraco.Community.BlockPreview/" # Location of package manifests
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
 
   # v7 line (Umbraco 19).
   - package-ecosystem: "nuget"
@@ -19,6 +22,9 @@ updates:
     target-branch: "v7/dev"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     ignore:
       - dependency-name: "Umbraco.Cms*"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
@@ -28,6 +34,9 @@ updates:
     target-branch: "v7/dev"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     ignore:
       # Locked to the backoffice release the package targets (its peer dependencies).
       - dependency-name: "@umbraco-cms/backoffice"

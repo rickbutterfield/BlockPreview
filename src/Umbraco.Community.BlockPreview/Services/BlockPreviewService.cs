@@ -21,6 +21,7 @@ using Umbraco.Cms.Core.PropertyEditors.ValueConverters;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Community.BlockPreview.Enums;
+using Umbraco.Community.BlockPreview.Helpers;
 using Umbraco.Community.BlockPreview.Interfaces;
 using Umbraco.Extensions;
 using static Umbraco.Cms.Core.Constants;
@@ -255,6 +256,8 @@ namespace Umbraco.Community.BlockPreview.Services
             BlockGridLayoutItem? matchingLayout = GetMatchingGridLayout(layoutItems!, blockInstance, config.GridColumns ?? 12, foundLayoutItem);
 
             await ConfigureBlockInstanceAreasAsync(blockValue!, blockInstance, config, matchingBlockConfig, matchingLayout!, content, options.OwningPropertyCulture);
+
+            await SetParentBlockAsync(previewContext, blockValue!, config, foundLayoutItem, options.OwningPropertyCulture);
 
             previewContext.ViewData = await CreateViewDataAsync(blockInstance, previewContext, hasNestedBlockGrid);
             return await GetMarkup(previewContext);
@@ -616,8 +619,8 @@ namespace Umbraco.Community.BlockPreview.Services
             => layoutItem.Key == Guid.Empty ? layoutItem.ContentKey : layoutItem.Key;
 
         /// <summary>
-        /// Finds the layout item of one block instance among the root items and their direct children (the area items of a
-        /// block grid), the two levels Umbraco's <c>GetContainedLayouts</c> reaches. The layout key identifies it: the same content key can
+        /// Finds the layout item of one block instance among the root items and everything inside them (the area items of a
+        /// block grid), at any depth. The layout key identifies it: the same content key can
         /// appear several times in one layout. Without a layout key (or when none matches) the first item with the content key wins.
         /// </summary>
         internal static IBlockLayoutItem? FindLayoutItem(IEnumerable<IBlockLayoutItem>? layoutItems, Guid? layoutKey, Guid contentKey)
@@ -625,7 +628,7 @@ namespace Umbraco.Community.BlockPreview.Services
             if (layoutItems == null)
                 return null;
 
-            List<IBlockLayoutItem> all = layoutItems.SelectMany(x => new[] { x }.Concat(x.GetContainedLayouts())).ToList();
+            List<IBlockLayoutItem> all = WithContainedLayouts(layoutItems).ToList();
 
             if (layoutKey.HasValue && layoutKey.Value != Guid.Empty)
             {
@@ -636,6 +639,10 @@ namespace Umbraco.Community.BlockPreview.Services
 
             return all.FirstOrDefault(x => x.ContentKey == contentKey);
         }
+
+        /// <summary>Umbraco's <c>GetContainedLayouts</c> only reaches an item's direct children, so go down a level at a time.</summary>
+        private static IEnumerable<IBlockLayoutItem> WithContainedLayouts(IEnumerable<IBlockLayoutItem> layoutItems)
+            => layoutItems.SelectMany(x => new[] { x }.Concat(WithContainedLayouts(x.GetContainedLayouts())));
 
         /// <summary>
         /// Resolves the content element of a block: a Library element through the element cache when its layout item is
@@ -671,7 +678,7 @@ namespace Umbraco.Community.BlockPreview.Services
         }
 
         /// <summary>
-        /// Copies the spans of the previewed block's layout item onto the block and returns the root layout item it sits in.
+        /// Finds the layout item for the previewed block and copies its spans onto the block.
         /// As in Umbraco's own block grid model, a block without a stored span gets the root grid's columns
         /// (<paramref name="gridColumns"/>), at any depth.
         /// </summary>
@@ -685,24 +692,74 @@ namespace Umbraco.Community.BlockPreview.Services
             if (layoutItems == null || blockInstance == null)
                 return null;
 
-            IBlockLayoutItem? found = layoutItem ?? FindLayoutItem(layoutItems, null, blockInstance.ContentKey);
-            if (found == null)
+            if ((layoutItem ?? FindLayoutItem(layoutItems, null, blockInstance.ContentKey)) is not BlockGridLayoutItem found)
                 return null;
 
-            foreach (var root in layoutItems)
-            {
-                BlockGridLayoutItem? matched = ReferenceEquals(root, found)
-                    ? root
-                    : root.GetContainedLayouts().OfType<BlockGridLayoutItem>().FirstOrDefault(x => ReferenceEquals(x, found));
-                if (matched == null)
-                    continue;
+            blockInstance.RowSpan = found.RowSpan ?? 1;
+            blockInstance.ColumnSpan = found.ColumnSpan ?? gridColumns;
+            return found;
+        }
 
-                blockInstance.RowSpan = matched.RowSpan ?? 1;
-                blockInstance.ColumnSpan = matched.ColumnSpan ?? gridColumns;
-                return root;
+        /// <summary>
+        /// Puts the block that the previewed block sits directly inside, and the alias of the area it's in, on the context.
+        /// Leaves them empty for a block at the top level, and when the outer block's data is missing or can't be read.
+        /// </summary>
+        private async Task SetParentBlockAsync(
+            BlockPreviewContext context,
+            BlockEditorData<BlockGridValue, BlockGridLayoutItem> blockValue,
+            BlockGridConfiguration config,
+            IBlockLayoutItem? layoutItem,
+            string? owningPropertyCulture)
+        {
+            GridLayoutMatch? match = GridLayoutMatch.Find(blockValue.BlockValue.GetLayouts(), layoutItem);
+            if (match?.Parent == null)
+                return;
+
+            BlockItemData? settingsData = match.Parent.SettingsKey.HasValue
+                ? blockValue.BlockValue.SettingsData.FirstOrDefault(x => x.Key == match.Parent.SettingsKey.Value)
+                : null;
+
+            ResolvedContent resolved;
+            IPublishedElement? parentContent;
+            IPublishedElement? parentSettings;
+            try
+            {
+                // The outer block can be a Library element. One the user may not see comes back without an element.
+                resolved = await ResolveContentAsync(
+                    match.Parent, blockValue.BlockValue.ContentData, match.Parent.ContentKey, context.Content, owningPropertyCulture);
+                parentContent = ConvertToModel(resolved.Element);
+                parentSettings = settingsData != null
+                    ? ConvertToModel(_blockDataConverter.ConvertToElement(settingsData, context.Content, owningPropertyCulture))
+                    : null;
+            }
+            catch (Exception ex)
+            {
+                // Most views never read the outer block, so bad data in it mustn't break the previews of the blocks inside it.
+                context.ControllerContext.HttpContext?.RequestServices?.GetService<ILogger<BlockPreviewService>>()?.LogWarning(
+                    ex, "BlockPreview: Couldn't read block '{ParentKey}', so the preview of '{ContentAlias}' inside it renders without it",
+                    match.Parent.ContentKey, context.ContentAlias);
+                return;
             }
 
-            return null;
+            if (parentContent == null)
+                return;
+
+            Guid parentTypeKey = resolved.Data?.ContentTypeKey ?? parentContent.ContentType.Key;
+
+            context.ParentBlockContent = parentContent;
+            context.ParentBlockSettings = parentSettings;
+            context.AreaAlias = config.Blocks
+                .FirstOrDefault(x => x.ContentElementTypeKey == parentTypeKey)?
+                .Areas.FirstOrDefault(x => x.Key == match.AreaKey)?.Alias;
+        }
+
+        private IPublishedElement? ConvertToModel(IPublishedElement? element)
+        {
+            Type? modelType = FindBlockType(element?.ContentType);
+
+            return element == null || modelType == null
+                ? element
+                : _blockModelFactory.CreateModel(modelType, element) as IPublishedElement;
         }
 
         /// <summary>
@@ -738,6 +795,21 @@ namespace Umbraco.Community.BlockPreview.Services
                 if (hasNestedBlockGrid == true)
                 {
                     viewData["blockGridNested"] = hasNestedBlockGrid;
+                }
+
+                if (context.ParentBlockContent != null)
+                {
+                    viewData["parentBlockContent"] = context.ParentBlockContent;
+                }
+
+                if (context.ParentBlockSettings != null)
+                {
+                    viewData["parentBlockSettings"] = context.ParentBlockSettings;
+                }
+
+                if (context.AreaAlias != null)
+                {
+                    viewData["areaAlias"] = context.AreaAlias;
                 }
             }
 

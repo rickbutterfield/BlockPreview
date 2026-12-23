@@ -1,0 +1,23 @@
+﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<InlineSectionBlock, SectionSettingsBlock>>
+@using ContentModels = Umbraco.Cms.Web.Common.PublishedModels;
+
+@{
+    // The color picker saves values with a #, but older content has them without.
+    var backgroundColor = Model.Settings?.BackgroundColor?.Color?.TrimStart('#');
+    var hasBrightContrast = Model.Settings?.Contrast?.Color?.TrimStart('#') == "ffffff";
+
+    // For the blocks in this section's areas on the public site. Previews get it from the package.
+    ViewData["parentBlockSettings"] = Model.Settings;
+}
+
+<section style="background-color: #@backgroundColor" @(hasBrightContrast ? "bright-contrast" : null)>
+    @await Html.GetPreviewBlockGridItemAreasHtmlAsync(Model)
+</section>
+
+@{
+    // The grid below has blocks of its own, which aren't in this section's areas.
+    ViewData.Remove("parentBlockSettings");
+    ViewData.Remove("areaAlias");
+}
+
+@await Html.GetBlockGridHtmlAsync(Model.Content.NestedBlockGrid)

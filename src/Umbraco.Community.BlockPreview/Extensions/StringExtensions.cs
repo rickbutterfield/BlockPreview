@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Extensions;
@@ -23,7 +22,7 @@ public static class StringExtensions
             return value;
         }
 
-        return $"{char.ToUpper(value[0], CultureInfo.CurrentCulture)}{value[1..]}";
+        return $"{char.ToUpperInvariant(value[0])}{value[1..]}";
     }
 
     /// <summary>
@@ -38,7 +37,7 @@ public static class StringExtensions
             return value;
         }
 
-        return $"{char.ToLower(value[0], CultureInfo.CurrentCulture)}{value[1..]}";
+        return $"{char.ToLowerInvariant(value[0])}{value[1..]}";
     }
 
     /// <summary>
