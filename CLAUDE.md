@@ -106,6 +106,8 @@ The published version comes from `version.json` on the tagged commit, not from t
 - When the check warns about commits, squash-merge the PR so its title becomes the commit message.
 - Ports keep the original title and commit messages, so `fix: ...` rather than `Port #413 to v6: ...`.
 
+**Feature plans:** Each planned feature has a folder at `docs/plans/<feature-slug>/`, starting with `BRIEF.md`. It stays uncommitted until the feature is built.
+
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 9556dec because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
