@@ -24,20 +24,28 @@ const PADDED_NESTED_KEY = '6514a4a3-6a1e-41a9-a767-eeed015d2297';
 type Point = { x: number; y: number };
 type Bar = Point & { left: number; right: number };
 
-/** Returns the centre and edges of a block's action bar once its buttons have rendered. */
+/**
+ * Returns the centre and edges of a block's action bar. Throws until the block's preview and its
+ * buttons have rendered: the page keeps moving until then, so a position read earlier is wrong.
+ */
 async function getActionBar(page: Page, contentKey: string, scrollIntoView = false): Promise<Bar> {
   return page.evaluate(([key, scroll]) => {
-    const find = (root: Document | ShadowRoot): Element | undefined => {
+    const find = (root: Document | ShadowRoot, matches: (el: Element) => boolean): Element | undefined => {
       for (const el of root.querySelectorAll('*')) {
-        if (el.localName === 'umb-block-grid-entry' && (el as any).contentKey === key) return el;
-        const nested = el.shadowRoot && find(el.shadowRoot);
+        if (matches(el)) return el;
+        const nested = el.shadowRoot && find(el.shadowRoot, matches);
         if (nested) return nested;
       }
       return undefined;
     };
-    const entry = find(document);
-    if (scroll) entry?.scrollIntoView({ block: 'center' });
-    const bar = entry?.shadowRoot?.querySelector('#actions, uui-action-bar');
+    const entry = find(document, (el) => el.localName === 'umb-block-grid-entry' && (el as any).contentKey === key);
+    const preview = entry?.shadowRoot && find(entry.shadowRoot, (el) => el.matches('a.block-preview-edit'));
+    if (!preview?.childElementCount || [...preview.querySelectorAll('img')].some((img) => !img.complete)) {
+      throw new Error(`No preview rendered for block ${key}`);
+    }
+
+    if (scroll) entry!.scrollIntoView({ block: 'center' });
+    const bar = entry!.shadowRoot!.querySelector('#actions, uui-action-bar');
     const { left, right, top, width, height } = bar?.getBoundingClientRect() ?? new DOMRect();
     if (!width) throw new Error(`No action bar rendered for block ${key}`);
     return { left, right, x: left + width / 2, y: top + height / 2 };
@@ -71,7 +79,7 @@ test.describe("Nested block action bars", () => {
     await umbracoUi.content.openContentCaretButtonForName('Home');
   });
 
-  /** Waits for the blocks' buttons to render, then scrolls the last block into view. */
+  /** Waits for the blocks' previews and buttons to render, then scrolls the last block into view. */
   async function waitForActionBars(page: Page, ...keys: string[]) {
     for (const key of keys) {
       await expect(() => getActionBar(page, key, true)).toPass({ timeout: 20000 });
