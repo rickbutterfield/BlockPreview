@@ -40,6 +40,24 @@ describe('morphPreviewMarkup', () => {
         expect(area.shadowRoot!.innerHTML).to.equal('<span>child preview</span>');
         expect(target.querySelector('p')!.textContent).to.equal('b');
     });
+
+    it('keeps the attributes an area sets on itself, but still updates the server\'s (issue #174)', () => {
+        const target = document.createElement('div');
+        target.innerHTML = '<umb-block-grid-entries area-key="one" class="old"></umb-block-grid-entries>';
+        const area = target.querySelector('umb-block-grid-entries')!;
+        area.setAttribute('data-area-col-span', '6');
+        area.setAttribute('style', '--umb-block-grid--grid-columns: 6;');
+        area.setAttribute('pristine', '');
+
+        morphPreviewMarkup(target, '<umb-block-grid-entries area-key="two" class="new"></umb-block-grid-entries>');
+
+        expect(target.querySelector('umb-block-grid-entries')).to.equal(area);
+        expect(area.getAttribute('data-area-col-span')).to.equal('6');
+        expect(area.getAttribute('style')).to.equal('--umb-block-grid--grid-columns: 6;');
+        expect(area.hasAttribute('pristine')).to.be.true;
+        expect(area.className).to.equal('new');
+        expect(area.getAttribute('area-key')).to.equal('two');
+    });
 });
 
 class TestPreview extends BlockPreviewBaseElement<BlockContext> {
