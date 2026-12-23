@@ -1,0 +1,86 @@
+name: Docs Site
+
+# Publishes the documentation site in /website to GitHub Pages, from the docs on each version's main branch.
+# Pull requests only build the docs they change, and fail on a broken link.
+# A push to v5/main or v6/main doesn't start this: run it by hand, or from a workflow on those branches.
+
+on:
+  push:
+    branches:
+      - "v7/main"
+    paths: &paths
+      - "docs/**"
+      - "website/**"
+      - ".github/README.md"
+      - ".github/workflows/docs-site.yml"
+      - "CHANGELOG.md"
+  pull_request:
+    branches:
+      - "v7/dev"
+      - "v7/main"
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        # The published site reads the docs from every version's main branch.
+        fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+        persist-credentials: false
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: 'npm'
+        cache-dependency-path: website/package-lock.json
+
+    - name: Install packages
+      working-directory: website
+      run: npm ci
+
+    - name: Check the docs in this pull request
+      if: github.event_name == 'pull_request'
+      working-directory: website
+      run: npm run check
+
+    - name: Build every version
+      if: github.event_name != 'pull_request'
+      working-directory: website
+      run: npm run build
+
+    - name: Upload the site
+      if: github.event_name != 'pull_request'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: website/dist
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+
+    steps:
+    - name: Publish to GitHub Pages
+      id: publish
+      uses: actions/deploy-pages@v5

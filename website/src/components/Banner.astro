@@ -1,0 +1,16 @@
+---
+import { basePath, latest, versions } from '#versions';
+
+const current = versions.find(({ id }) => id === import.meta.env.DOCS_VERSION);
+---
+
+{current.id !== latest && (
+  <div>
+    These docs are for BlockPreview {current.id} on Umbraco {current.umbraco}. <a href={`${basePath(latest)}/`}>Go to {latest}</a>
+  </div>
+)}
+
+<style>
+  div { padding: 0.5rem 1rem; text-align: center; background: var(--sl-color-orange-low); color: var(--sl-color-white); }
+  a { color: inherit; }
+</style>

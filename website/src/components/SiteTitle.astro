@@ -1,0 +1,26 @@
+---
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import { basePath, latest, versions } from '#versions';
+
+const current = import.meta.env.DOCS_VERSION;
+// Every version has the same pages, so switching keeps the reader on the page they're on.
+const { id: page } = Astro.locals.starlightRoute;
+const path = page && page !== 'index' && page !== '404' ? `${page}/` : '';
+---
+
+<div class="title">
+  <Default><slot /></Default>
+  <select aria-label="BlockPreview version" onchange="location.href = this.value">
+    {versions.map(({ id, umbraco }) => (
+      <option value={`${basePath(id)}/${path}`} selected={id === current}>
+        {id}{id === latest && ' (latest)'} · Umbraco {umbraco}
+      </option>
+    ))}
+  </select>
+</div>
+
+<style>
+  .title { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+  select { font: inherit; font-size: var(--sl-text-xs); color: var(--sl-color-gray-2); background: var(--sl-color-gray-6); border: 1px solid var(--sl-color-gray-5); border-radius: 0.375rem; padding: 0.25rem 0.375rem; min-width: 0; }
+  @media (max-width: 50rem) { .title :global(.site-title span) { display: none; } }
+</style>

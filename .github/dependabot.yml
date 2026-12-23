@@ -55,3 +55,16 @@ updates:
       - dependency-name: "@heximal/expressions"
       - dependency-name: "element-internals-polyfill"
       - dependency-name: "@types/diff"
+
+  # The documentation site. Starlight and Astro have to move together, so they come as one pull request.
+  - package-ecosystem: "npm"
+    directory: "/website"
+    target-branch: "v7/dev"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      docs-site:
+        patterns: ["*"]
