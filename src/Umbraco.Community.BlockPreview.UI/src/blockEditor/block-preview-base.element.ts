@@ -187,6 +187,8 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
         this.addEventListener('click', this._handleAnchorNavGuard, { capture: true });
         if (this.#refreshPending) {
             this.#refreshPending = false;
+            // Reconnecting can itself schedule a refresh, which this render already covers.
+            this.#refreshDebouncer.cancel();
             this.renderBlockPreview();
         }
         this.#announceMovedPreview();
@@ -227,7 +229,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
             if (this._htmlMarkup) {
                 // Already showing a preview: wait for the editor to pause before asking
                 // for a new one, rather than sending a request per keystroke.
-                this.#scheduleRefresh();
+                this.scheduleRefresh();
             } else {
                 this.renderBlockPreview();
             }
@@ -235,7 +237,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
     }
 
     /** Renders again once the editor pauses, whether the block or the document around it changed. */
-    #scheduleRefresh() {
+    protected scheduleRefresh() {
         this.#refreshPending = true;
         this.#refreshDebouncer.schedule(PREVIEW_REFRESH_DEBOUNCE_MS, () => {
             this.#refreshPending = false;
@@ -433,7 +435,7 @@ export abstract class BlockPreviewBaseElement<TContext extends BlockContext = Bl
                 // The first values arrive with the workspace, which renders the preview anyway.
                 if (previous === undefined || previous === snapshot || !this._workspaceContextResolved) return;
 
-                this.#scheduleRefresh();
+                this.scheduleRefresh();
             },
             '_observeDocumentValues',
         );

@@ -5,6 +5,7 @@ import { css, customElement, property, PropertyValueMap } from "@umbraco-cms/bac
 import { UMB_BLOCK_GRID_ENTRY_CONTEXT, UMB_BLOCK_GRID_MANAGER_CONTEXT, UmbBlockGridLayoutModel, UmbBlockGridValueModel, UmbBlockGridLayoutAreaItemModel } from "@umbraco-cms/backoffice/block-grid";
 import { UMB_CONTENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/content";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
+import { findParentLayout, ParentLayout, snapshotParent, wrapInParentLayout } from './parent-layout';
 import { decideGridRenderTrigger, ResizeDebouncer } from './render-scheduler';
 import { NestedActionOverlapController } from './nested-action-overlap';
 
@@ -71,6 +72,7 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
     override disconnectedCallback() {
         super.disconnectedCallback();
         this.#resizeDebouncer.cancel();
+        this.#observedValues = undefined;
         this.#nestedActionOverlap.detach();
     }
 
@@ -186,6 +188,13 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
     #managerObserved = false;
     #resizeDebouncer = new ResizeDebouncer();
 
+    /** The block this one sits directly inside, and the area it's in. */
+    #parentLayout?: ParentLayout;
+    #parentSnapshot = '';
+
+    /** The block editor's values last seen, apart from its layouts. */
+    #observedValues?: unknown[];
+
     async #observeBlockPropertyValue() {
         this.consumeContext(UMB_BLOCK_GRID_MANAGER_CONTEXT, (context) => {
             if (context) {
@@ -193,11 +202,19 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
                     observeMultiple([
                         context.contents,
                         context.settings,
+                        context.layouts,
                         context.exposes,
                         context.propertyAlias
                     ]),
-                    async ([contents, settings, exposes, propertyAlias]) => {
+                    async ([contents, settings, layouts, exposes, propertyAlias]) => {
                         this._blockContext.blockEditorAlias = propertyAlias ?? '';
+                        this.#parentLayout = findParentLayout(layouts, this._blockContext.contentUdi);
+                        const parentSnapshot = snapshotParent(this.#parentLayout, contents, settings);
+                        const parentChanged = parentSnapshot !== this.#parentSnapshot;
+                        this.#parentSnapshot = parentSnapshot;
+                        const values = [contents, settings, exposes, propertyAlias];
+                        const valuesChanged = !this.#observedValues || values.some((value, i) => value !== this.#observedValues![i]);
+                        this.#observedValues = values;
                         this.blockGridValue = {
                             contentData: contents ?? [],
                             settingsData: settings ?? [],
@@ -205,7 +222,11 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
                             layout: { ['Umbraco.BlockGrid']: this.#filterLayouts() }
                         };
                         this._blockContext.blockIndex = (contents ?? []).findIndex(x => x.key === this._blockContext.contentUdi);
-                        if (!this._htmlMarkup && !this._isLoading) {
+                        // The layouts also change when any other block is moved or resized. That's no reason to
+                        // render, which matters for a block whose view renders nothing: it has no markup to check.
+                        if (!valuesChanged && !parentChanged) return;
+
+                        if (!this._htmlMarkup && !this._isLoading && this._isConnected) {
                             // Render straight away, even when the block has areas whose
                             // layoutAreas has not arrived. A newly added, unsaved block is
                             // created with an empty partialLayoutEntry, so its layout has no
@@ -216,6 +237,9 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
                             // empty grid, and decideGridRenderTrigger re-renders if real
                             // layoutAreas does show up later (#293).
                             this.renderBlockPreview();
+                        } else if (parentChanged) {
+                            // The view can read the parent's content and settings, and the area it's in.
+                            this.scheduleRefresh();
                         }
                     }
                 );
@@ -232,20 +256,17 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
             return model;
         });
 
-        const layoutModel: UmbBlockGridLayoutModel[] =
-            [
-                {
-                    areas: areas,
-                    columnSpan: this._blockContext.layout?.columnSpan ?? 0,
-                    rowSpan: this._blockContext.layout?.rowSpan ?? 0,
-                    // A new block renders before its layout entry arrives (#322), so fall back to the
-                    // entry's own keys: an empty contentKey can't be read as a Guid on the server.
-                    contentKey: this._blockContext.layout?.contentKey || this._blockContext.contentUdi,
-                    settingsKey: this._blockContext.layout?.settingsKey || this._blockContext.settingsUdi || undefined
-                }
-            ];
+        const layoutModel: UmbBlockGridLayoutModel = {
+            areas: areas,
+            columnSpan: this._blockContext.layout?.columnSpan ?? 0,
+            rowSpan: this._blockContext.layout?.rowSpan ?? 0,
+            // A new block renders before its layout entry arrives (#322), so fall back to the
+            // entry's own keys: an empty contentKey can't be read as a Guid on the server.
+            contentKey: this._blockContext.layout?.contentKey || this._blockContext.contentUdi,
+            settingsKey: this._blockContext.layout?.settingsKey || this._blockContext.settingsUdi || undefined
+        };
 
-        return layoutModel;
+        return [wrapInParentLayout(layoutModel, this.#parentLayout)];
     }
 
     protected async callPreviewApi() {
