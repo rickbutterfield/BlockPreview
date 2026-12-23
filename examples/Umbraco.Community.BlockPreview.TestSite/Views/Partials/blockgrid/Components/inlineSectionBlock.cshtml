@@ -1,0 +1,8 @@
+﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<InlineSectionBlock>>
+@using ContentModels = Umbraco.Cms.Web.Common.PublishedModels;
+
+<section>
+    @await Html.GetPreviewBlockGridItemAreasHtmlAsync(Model)
+</section>
+
+@await Html.GetBlockGridHtmlAsync(Model.Content.NestedBlockGrid)
