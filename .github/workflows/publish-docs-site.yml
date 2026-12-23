@@ -9,7 +9,6 @@ on:
       - "v5/main"
     paths:
       - "docs/**"
-      - ".github/README.md"
       - "CHANGELOG.md"
 
 permissions:
