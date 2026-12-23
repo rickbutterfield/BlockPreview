@@ -20,6 +20,9 @@ builder.CreateUmbracoBuilder()
             settings.Enabled = true;
             settings.Stylesheets = ["/css/myblockgridlayout.css"];
         }
+
+        // Edited inline by Umbraco itself, so only the blocks in its areas and its own grid are previewed.
+        options.BlockGrid.IgnoredContentTypes.Add("inlineSectionBlock");
     })
     .Build();
 
