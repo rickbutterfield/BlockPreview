@@ -13,6 +13,7 @@ import { Idiomorph } from 'idiomorph';
  *
  * Nested Umbraco elements are safe to morph: their own content lives in their shadow
  * roots, which Idiomorph never descends into, so only their attributes are compared.
+ * The attributes an area sets on itself are kept (see isSetByArea).
  */
 export function morphPreviewMarkup(target: Element, markup: string): void {
     // Parse with a <template> ourselves rather than handing Idiomorph the string. Given
@@ -47,8 +48,18 @@ export function morphPreviewMarkup(target: Element, markup: string): void {
                 if (oldNode instanceof HTMLIFrameElement && newNode instanceof Element) restartChangedFrame(oldNode, newNode);
                 return true;
             },
+            beforeAttributeUpdated: (name: string, element: Element, change: 'update' | 'remove') => !isSetByArea(name, element, change),
         },
     });
+}
+
+/**
+ * Whether a change would undo an attribute Umbraco's area element set on itself. The server's markup
+ * never has these, so patching would remove them: without its `style` and `data-area-*` the area
+ * collapses, and without `pristine` it shows validation errors before anyone has touched it.
+ */
+function isSetByArea(name: string, element: Element, change: 'update' | 'remove'): boolean {
+    return element.localName === 'umb-block-grid-entries' && (change === 'remove' || name === 'style');
 }
 
 /**

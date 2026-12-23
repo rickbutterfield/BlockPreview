@@ -1,7 +1,7 @@
 import { BlockPreviewBaseElement } from './block-preview-base.element';
 import { BlockGridContext } from './types';
 import { PreviewDataSource } from '../repository';
-import { css, customElement, property } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, property, PropertyValueMap } from "@umbraco-cms/backoffice/external/lit";
 import { UMB_BLOCK_GRID_ENTRY_CONTEXT, UMB_BLOCK_GRID_MANAGER_CONTEXT, UmbBlockGridLayoutModel, UmbBlockGridValueModel, UmbBlockGridLayoutAreaItemModel } from "@umbraco-cms/backoffice/block-grid";
 import { UMB_CONTENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/content";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
@@ -74,6 +74,23 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
         this.#nestedActionOverlap.detach();
     }
 
+    protected override updated(changedProperties: PropertyValueMap<any> | Map<PropertyKey, unknown>) {
+        super.updated(changedProperties);
+        this.#setAreaLayoutColumns();
+    }
+
+    /**
+     * Tells each area in the preview how many columns it has. Umbraco's own areas container does this,
+     * but a view can render a single area without it, and then the area's blocks can't be resized (#174).
+     */
+    #setAreaLayoutColumns() {
+        const elements = this.renderRoot.querySelectorAll<HTMLElement & { layoutColumns?: number }>('umb-block-grid-entries[area-key]');
+        for (const element of elements) {
+            const area = this._blockContext.areas.find(({ key }) => key === element.getAttribute('area-key'));
+            if (area) element.layoutColumns = area.columnSpan;
+        }
+    }
+
     async #observeContentWorkspace() {
         try {
             // The content workspace shares its context alias with the block workspace,
@@ -134,6 +151,7 @@ export class BlockGridPreviewCustomView extends BlockPreviewBaseElement<BlockGri
                         this._blockContext.areas = areas;
                         this._blockContext.layout = layout!;
                         this._blockContext.layoutAreas = layoutAreas;
+                        this.#setAreaLayoutColumns();
 
                         if (!this.#managerObserved && this._blockContext.contentUdi) {
                             this.#managerObserved = true;

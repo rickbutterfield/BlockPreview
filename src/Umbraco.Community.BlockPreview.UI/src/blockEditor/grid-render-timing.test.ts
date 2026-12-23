@@ -43,12 +43,13 @@ class SpyGridPreview extends BlockGridPreviewCustomView {
     public renderCalls: string[] = [];
     /** Holds each preview request open so a test can act while one is in flight. */
     public apiDelayMs = 0;
+    public markup = '<div>preview</div>';
     protected override async callPreviewApi() {
         this.renderCalls.push(JSON.stringify(this.blockGridValue.layout));
         if (this.apiDelayMs > 0) {
             await new Promise((r) => setTimeout(r, this.apiDelayMs));
         }
-        return { data: '<div>preview</div>' };
+        return { data: this.markup };
     }
     protected override async fetchStylesheets() {
         return [];
@@ -113,17 +114,17 @@ async function waitForCondition(fn: () => boolean, timeout = 2000, interval = 20
     return fn();
 }
 
+async function mountHost() {
+    const host = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
+    host.provideContext(BLOCK_PREVIEW_CONTEXT, createBlockPreviewContextFake(host) as never);
+    host.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(host) as never);
+    return host;
+}
+
 describe('block grid preview render timing (issues #293/#294/#322)', () => {
     let root: TestHostElement;
 
     afterEach(() => root?.remove());
-
-    async function mountHost() {
-        const host = await fixture<TestHostElement>(`<${testHostTag}></${testHostTag}>`);
-        host.provideContext(BLOCK_PREVIEW_CONTEXT, createBlockPreviewContextFake(host) as never);
-        host.provideContext(UMB_CONTENT_WORKSPACE_CONTEXT, createContentWorkspaceFake(host) as never);
-        return host;
-    }
 
     it('renders a block with areas immediately, before layoutAreas arrives (issue #322)', async () => {
         root = await mountHost();
@@ -239,5 +240,63 @@ describe('block grid preview render timing (issues #293/#294/#322)', () => {
 
         const rerendered = await waitForCondition(() => el.renderCalls.length === 2, 1000);
         expect(rerendered, 'should render again after the debounce window').to.be.true;
+    });
+});
+
+/**
+ * Umbraco's areas container tells each area how many columns it has. A view that renders a single
+ * area bypasses that container, so the preview has to do it or the area's blocks can't be resized.
+ */
+describe('block grid preview area columns (issue #174)', () => {
+    const areaMarkup = (key: string) => `<umb-block-grid-entries area-key="${key}"></umb-block-grid-entries>`;
+    const areasOf = (columnSpan: number) => [{ key: AREA_KEY, columnSpan }];
+    let root: TestHostElement;
+
+    afterEach(() => root?.remove());
+
+    async function mountPreview(areas: UmbBasicState<ReturnType<typeof areasOf>>) {
+        root = await mountHost();
+        const entryFake = createGridEntryFake(root, new UmbBasicState<UmbBlockGridLayoutAreaItemModel[] | undefined>(undefined), true);
+        entryFake.areas = areas.asObservable() as never;
+        root.provideContext(UMB_BLOCK_GRID_ENTRY_CONTEXT, entryFake as never);
+        root.provideContext(UMB_BLOCK_GRID_MANAGER_CONTEXT, createGridManagerFake(root) as never);
+
+        const el = document.createElement(previewTag) as SpyGridPreview;
+        el.markup = areaMarkup(AREA_KEY) + areaMarkup('unknown');
+        root.appendChild(el);
+        await waitForCondition(() => columnsOf(el).length === 2);
+        return el;
+    }
+
+    const columnsOf = (el: SpyGridPreview) =>
+        Array.from(el.shadowRoot!.querySelectorAll('umb-block-grid-entries'), (area) => (area as { layoutColumns?: number }).layoutColumns);
+
+    it('gives each of the block\'s own areas its column count', async () => {
+        const el = await mountPreview(new UmbBasicState(areasOf(8)));
+
+        expect(columnsOf(el)).to.deep.equal([8, undefined]);
+    });
+
+    it('gives a rebuilt area its column count again after a refresh', async () => {
+        const el = await mountPreview(new UmbBasicState(areasOf(8)));
+        const before = el.shadowRoot!.querySelector('umb-block-grid-entries');
+
+        // A new id makes the refresh replace the markup instead of patching it.
+        el.markup = `<p id="new"></p>${areaMarkup(AREA_KEY)}`;
+        el.settings = { key: 'settings' } as never;
+        await waitForCondition(() => !!el.shadowRoot!.querySelector('#new'));
+
+        expect(el.shadowRoot!.querySelector('umb-block-grid-entries')).to.not.equal(before);
+        expect(columnsOf(el)).to.deep.equal([8]);
+    });
+
+    it('updates an area when its column count arrives or changes after the render', async () => {
+        const areas = new UmbBasicState(areasOf(8));
+        const el = await mountPreview(areas);
+
+        areas.setValue(areasOf(4));
+        await waitForCondition(() => columnsOf(el)[0] === 4);
+
+        expect(columnsOf(el)).to.deep.equal([4, undefined]);
     });
 });
