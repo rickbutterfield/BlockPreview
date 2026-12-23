@@ -113,6 +113,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 **CI/CD:**
 - `release.yml` - Builds and pushes to NuGet. Triggers on `release-*` **tags only**, plus manual dispatch. Pushing a `release/*` branch does *not* publish; that trigger was removed in 9556dec because cutting a release created both a branch and a tag and fired the publish twice.
 - `codeql.yml` - Security scanning
+- `publish-docs-site.yml` - Publishes the documentation site (it lives in `/website` on the default branch) when the docs change on `v5/main`
 - `conventional-commits.yml` - Checks PR titles and commit messages
 
 **Contributing:** See `.github/CONTRIBUTING.md`
