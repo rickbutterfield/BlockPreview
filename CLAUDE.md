@@ -85,9 +85,10 @@ Uses [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) 
 
 **Cutting a release:**
 1. Branch `release/{version}` off `vX/dev`.
-2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps.
-3. PR that branch into `vX/main` and merge.
-4. Tag `release-{version}` on `vX/main` and push the tag. **The tag is what publishes.**
+2. Set the version in `version.json`, `src/Umbraco.Community.BlockPreview.UI/package.json`, and `package-lock.json`. Run `npm run build` so the package manifest restamps. Update the version in the README's install commands.
+3. In the repo root, run `npm run changelog -- {version}`, then reword the new entries for people who use the package. Keep each entry's PR number. Use the finished section for the GitHub release notes.
+4. PR that branch into `vX/main` and merge.
+5. Tag `release-{version}` on `vX/main` and push the tag. **The tag is what publishes.**
 
 The published version comes from `version.json` on the tagged commit, not from the tag name. Keep the two in step.
 
@@ -104,6 +105,7 @@ The published version comes from `version.json` on the tagged commit, not from t
 - Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `revert`, plus `release` for release PRs (`release: 5.7.0`). Add `!` for a breaking change.
 - Rules live in `commitlint.config.mjs`. The `commit-msg` hook in `.githooks` uses them locally (turn it on once per clone with `npm run setup` in the repo root), and `conventional-commits.yml` uses them on PRs: a bad title fails, bad commits only warn.
 - When the check warns about commits, squash-merge the PR so its title becomes the commit message.
+- `feat`, `fix`, `perf` and `revert` PR titles become changelog entries (`npm run changelog`, `scripts/changelog.mjs`), so word them for people who use the package. The scopes `security`, `deprecated`, `removed` and `changed` pick the section, as in `fix(security): ...`. Use the scope `test site` for a change that isn't in the package.
 - Ports keep the original title and commit messages, so `fix: ...` rather than `Port #413 to v6: ...`.
 
 **Feature plans:** Each planned feature has a folder at `docs/plans/<feature-slug>/`, starting with `BRIEF.md`. It stays uncommitted until the feature is built.
