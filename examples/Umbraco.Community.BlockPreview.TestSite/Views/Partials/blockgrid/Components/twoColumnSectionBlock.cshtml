@@ -5,10 +5,11 @@
     var backgroundColor = Model.Settings?.BackgroundColor?.Color;
     var noBackgroundColor = string.IsNullOrEmpty(backgroundColor);
     var hasBrightContrast = Model.Settings?.Contrast?.Color == "ffffff";
+    var removePadding = Model.Settings?.RemovePadding == true;
 }
 
 <section
-    style="background-color: #@backgroundColor"
+    style="background-color: #@backgroundColor; @(removePadding ? "padding: 0" : null)"
     @(noBackgroundColor ? "nobackgroundcolor" : null)
     @(hasBrightContrast ? "bright-contrast" : null)>
 
